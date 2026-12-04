@@ -16,7 +16,8 @@ _Update this block at the end of every session._
 
 - **Current task:** Task 1 (not started)
 - **Last checkpoint:** none
-- **Open issues:** none
+- **Open issues:**
+  - **No Tibber token yet (user decision, 2026-12-04).** Execute every task without it: in Task 1 do Steps 1–7, skip Steps 8–10 and record "R1: not yet probed, defaulting to HOURLY". Use `tibber.Hourly` in Task 13. Verify the UI with the fake stack (Task 23). Deferred until the user provides a token: Task 1 Steps 9–10, and Task 24 Step 2. If the probe then shows different field/type names or 15-minute consumption, adjust Tasks 11/13 in a follow-up commit.
 
 ## Global Constraints
 
