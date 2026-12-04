@@ -1,0 +1,278 @@
+// Package tibber talks to Tibber's GraphQL API with a personal access token.
+// The token is only ever placed in the Authorization header.
+package tibber
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/calzonswe/off-peak/server/internal/series"
+	"github.com/sirupsen/logrus"
+)
+
+const DefaultEndpoint = "https://api.tibber.com/v1-beta/gql"
+
+var (
+	ErrNoToken      = errors.New("tibber token not set")
+	ErrUnauthorized = errors.New("tibber rejected token")
+	ErrRateLimited  = errors.New("tibber rate limited")
+)
+
+type Resolution string
+
+const (
+	Hourly        Resolution = "HOURLY"
+	QuarterHourly Resolution = "QUARTER_HOURLY"
+)
+
+// Step is the duration of one data point.
+func (r Resolution) Step() time.Duration {
+	if r == QuarterHourly {
+		return 15 * time.Minute
+	}
+	return time.Hour
+}
+
+type Home struct {
+	ID        string `json:"id"`
+	Address   string `json:"address"`
+	PriceArea string `json:"priceArea"`
+	GridArea  string `json:"gridArea"`
+}
+
+type Client struct {
+	endpoint   string
+	token      string
+	http       *http.Client
+	RetryDelay time.Duration
+	log        logrus.FieldLogger
+}
+
+func New(endpoint, token string, log logrus.FieldLogger) *Client {
+	return &Client{
+		endpoint:   endpoint,
+		token:      token,
+		http:       &http.Client{Timeout: 15 * time.Second},
+		RetryDelay: 2 * time.Second,
+		log:        log,
+	}
+}
+
+const homesQuery = `{ viewer { homes { id address { address1 postalCode city } meteringPointData { priceAreaCode gridAreaCode } } } }`
+
+// The resolution is inserted with %s, but only after checking it against the
+// two constants above; every user-influenced value goes in as a variable.
+const consumptionQuery = `query Consumption($homeId: ID!, $after: String, $first: Int) {
+  viewer { home(id: $homeId) { consumption(resolution: %s, after: $after, first: $first) {
+    nodes { from consumption unitCost } } } } }`
+
+const pricesQuery = `query Prices($homeId: ID!, $after: String, $first: Int) {
+  viewer { home(id: $homeId) { currentSubscription { priceInfo {
+    range(resolution: %s, after: $after, first: $first) { nodes { startsAt total } } } } } } }`
+
+func (c *Client) Homes(ctx context.Context) ([]Home, error) {
+	var out struct {
+		Viewer struct {
+			Homes []struct {
+				ID      string
+				Address struct {
+					Address1   string
+					PostalCode string
+					City       string
+				}
+				MeteringPointData *struct {
+					PriceAreaCode string
+					GridAreaCode  string
+				}
+			}
+		}
+	}
+	if err := c.query(ctx, homesQuery, nil, &out); err != nil {
+		return nil, err
+	}
+	homes := []Home{}
+	for _, h := range out.Viewer.Homes {
+		if h.MeteringPointData == nil || h.MeteringPointData.PriceAreaCode == "" {
+			c.log.Warnf("tibber home %s has no metering point data, skipping it", h.ID)
+			continue
+		}
+		parts := []string{}
+		for _, p := range []string{h.Address.Address1, h.Address.City} {
+			if p != "" {
+				parts = append(parts, p)
+			}
+		}
+		homes = append(homes, Home{
+			ID:        h.ID,
+			Address:   strings.Join(parts, ", "),
+			PriceArea: h.MeteringPointData.PriceAreaCode,
+			GridArea:  h.MeteringPointData.GridAreaCode,
+		})
+	}
+	return homes, nil
+}
+
+func (c *Client) Consumption(ctx context.Context, homeID string, from time.Time, count int, res Resolution) ([]series.Consumption, error) {
+	if err := checkResolution(res); err != nil {
+		return nil, err
+	}
+	var out struct {
+		Viewer struct {
+			Home *struct {
+				Consumption *struct {
+					Nodes []struct {
+						From        time.Time
+						Consumption *float64
+						UnitCost    *float64
+					}
+				}
+			}
+		}
+	}
+	if err := c.query(ctx, fmt.Sprintf(consumptionQuery, res), rangeVars(homeID, from, count), &out); err != nil {
+		return nil, err
+	}
+	if out.Viewer.Home == nil || out.Viewer.Home.Consumption == nil {
+		return nil, errors.New("tibber returned no consumption data")
+	}
+	nodes := make([]series.Consumption, 0, len(out.Viewer.Home.Consumption.Nodes))
+	for _, n := range out.Viewer.Home.Consumption.Nodes {
+		nodes = append(nodes, series.Consumption{Start: n.From, KWh: n.Consumption, Cost: n.UnitCost})
+	}
+	return nodes, nil
+}
+
+func (c *Client) Prices(ctx context.Context, homeID string, from time.Time, count int, res Resolution) ([]series.Price, error) {
+	if err := checkResolution(res); err != nil {
+		return nil, err
+	}
+	var out struct {
+		Viewer struct {
+			Home *struct {
+				CurrentSubscription *struct {
+					PriceInfo *struct {
+						Range *struct {
+							Nodes []struct {
+								StartsAt time.Time
+								Total    float64
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if err := c.query(ctx, fmt.Sprintf(pricesQuery, res), rangeVars(homeID, from, count), &out); err != nil {
+		return nil, err
+	}
+	h := out.Viewer.Home
+	if h == nil || h.CurrentSubscription == nil || h.CurrentSubscription.PriceInfo == nil || h.CurrentSubscription.PriceInfo.Range == nil {
+		return nil, errors.New("tibber returned no price data")
+	}
+	prices := make([]series.Price, 0, len(h.CurrentSubscription.PriceInfo.Range.Nodes))
+	for _, n := range h.CurrentSubscription.PriceInfo.Range.Nodes {
+		prices = append(prices, series.Price{Start: n.StartsAt, Total: n.Total})
+	}
+	return prices, nil
+}
+
+func checkResolution(r Resolution) error {
+	if r != Hourly && r != QuarterHourly {
+		return fmt.Errorf("unsupported resolution %q", string(r))
+	}
+	return nil
+}
+
+// rangeVars builds the paging variables. Tibber's "after" is exclusive, so we
+// step back one millisecond to include the first slot (as the old app did).
+func rangeVars(homeID string, from time.Time, count int) map[string]any {
+	after := from.Add(-time.Millisecond).UTC().Format("2006-01-02T15:04:05.000Z")
+	return map[string]any{
+		"homeId": homeID,
+		"after":  base64.StdEncoding.EncodeToString([]byte(after)),
+		"first":  count,
+	}
+}
+
+type gqlResponse struct {
+	Data   json.RawMessage `json:"data"`
+	Errors []struct {
+		Message    string `json:"message"`
+		Extensions struct {
+			Code string `json:"code"`
+		} `json:"extensions"`
+	} `json:"errors"`
+}
+
+func (c *Client) query(ctx context.Context, q string, vars map[string]any, out any) error {
+	if c.token == "" {
+		return ErrNoToken
+	}
+	payload, err := json.Marshal(map[string]any{"query": q, "variables": vars})
+	if err != nil {
+		return err
+	}
+
+	for attempt := 0; ; attempt++ {
+		status, body, err := c.post(ctx, payload)
+		if err != nil {
+			return fmt.Errorf("tibber request failed: %w", err)
+		}
+		switch {
+		case status == http.StatusTooManyRequests && attempt == 0:
+			c.log.Warn("tibber rate limited, retrying once")
+			select {
+			case <-time.After(c.RetryDelay):
+				continue
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		case status == http.StatusTooManyRequests:
+			return ErrRateLimited
+		case status == http.StatusUnauthorized || status == http.StatusForbidden:
+			return ErrUnauthorized
+		case status != http.StatusOK:
+			return fmt.Errorf("tibber returned HTTP %d", status)
+		}
+
+		var resp gqlResponse
+		if err := json.Unmarshal(body, &resp); err != nil {
+			return fmt.Errorf("tibber sent invalid JSON: %w", err)
+		}
+		if len(resp.Errors) > 0 {
+			e := resp.Errors[0]
+			if e.Extensions.Code == "UNAUTHENTICATED" {
+				return ErrUnauthorized
+			}
+			return fmt.Errorf("tibber query error %s: %s", e.Extensions.Code, e.Message)
+		}
+		if err := json.Unmarshal(resp.Data, out); err != nil {
+			return fmt.Errorf("tibber data had an unexpected shape: %w", err)
+		}
+		return nil
+	}
+}
+
+func (c *Client) post(ctx context.Context, payload []byte) (int, []byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(payload))
+	if err != nil {
+		return 0, nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
+	return resp.StatusCode, body, err
+}
