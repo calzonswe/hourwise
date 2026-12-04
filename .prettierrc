@@ -3,6 +3,6 @@
   "semi": false,
   "trailingComma": "es5",
   "printWidth": 100,
-  "jsxBracketSameLine": true,
+  "bracketSameLine": true,
   "arrowParens": "always"
 }

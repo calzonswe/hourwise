@@ -1,59 +1,34 @@
 {
   "name": "off-peak",
-  "version": "0.1.0",
+  "version": "2.0.0",
   "private": true,
-  "dependencies": {
-    "@reduxjs/toolkit": "^1.7.1",
-    "@sentry/react": "^7.30.0",
-    "@sentry/tracing": "^7.30.0",
-    "@types/chart.js": "^2.7.40",
-    "@types/classnames": "^2.2.6",
-    "@types/jest": "^23.3.9",
-    "@types/moment": "^2.13.0",
-    "@types/node": "^17.0.4",
-    "@types/react": "17",
-    "@types/react-copy-to-clipboard": "^4.2.6",
-    "@types/react-dom": "^16.0.9",
-    "@types/react-router": "^4.4.1",
-    "@types/react-router-dom": "^4.3.1",
-    "@vitejs/plugin-react": "^3.0.1",
-    "chart.js": "^2.7.3",
-    "classnames": "^2.2.6",
-    "client-oauth2": "^4.2.1",
-    "connected-react-router": "^6.9.2",
-    "cors-anywhere": "^0.4.1",
-    "eslint-config-prettier": "^8.5.0",
-    "eslint-prettier": "^0.0.0-empty",
-    "momentjs": "^2.0.0",
-    "prettier": "^2.7.1",
-    "querystring": "^0.2.1",
-    "react": "^17.0.2",
-    "react-chartjs-2": "^2.7.4",
-    "react-copy-to-clipboard": "^5.0.1",
-    "react-dom": "^17.0.2",
-    "react-redux": "^7.2.6",
-    "react-router": "^5",
-    "react-router-dom": "^5",
-    "typescript": "^4.5.4",
-    "vite": "^4.0.4",
-    "vite-tsconfig-paths": "^4.0.3",
-    "vitest": "^0.34.6"
-  },
+  "type": "module",
   "scripts": {
-    "start": "vite",
-    "build": "tsc && vite build",
-    "test": "vitest"
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "test": "TZ=Europe/Stockholm vitest run",
+    "test:utc": "TZ=UTC vitest run src/calc",
+    "test:watch": "TZ=Europe/Stockholm vitest",
+    "format": "prettier --write src"
   },
-  "eslintConfig": {
-    "extends": "react-app"
+  "dependencies": {
+    "chart.js": "^4",
+    "react": "^19",
+    "react-chartjs-2": "^5",
+    "react-dom": "^19"
   },
-  "resolutions": {
-    "react-error-overlay": "6.0.9"
-  },
-  "browserslist": [
-    ">0.2%",
-    "not dead",
-    "not ie <= 11",
-    "not op_mini all"
-  ]
+  "devDependencies": {
+    "@testing-library/dom": "^10",
+    "@testing-library/jest-dom": "^6",
+    "@testing-library/react": "^16",
+    "@testing-library/user-event": "^14",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^5",
+    "jsdom": "^26",
+    "prettier": "^3",
+    "typescript": "^5",
+    "vite": "^7",
+    "vitest": "^3"
+  }
 }
