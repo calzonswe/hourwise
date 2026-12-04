@@ -1,0 +1,66 @@
+.about {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.about.is-open {
+  pointer-events: auto;
+}
+
+.about-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.32);
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+
+.about-sheet {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(26rem, 100%);
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  padding: 1.25rem 1.5rem;
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  line-height: 1.6;
+  transform: translateX(100%);
+  transition: transform 350ms var(--ease-out);
+  overflow-y: auto;
+}
+
+.about.is-open .about-scrim {
+  opacity: 1;
+}
+
+.about.is-open .about-sheet {
+  transform: none;
+}
+
+.about-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.about-meta {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about-sheet {
+    transform: none;
+    opacity: 0;
+    transition: opacity 200ms ease;
+  }
+  .about.is-open .about-sheet {
+    opacity: 1;
+  }
+}

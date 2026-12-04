@@ -1,0 +1,55 @@
+.state-view {
+  display: grid;
+  place-items: center;
+  padding: 3rem 1rem;
+}
+
+.state-card {
+  max-width: 34rem;
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+.setup ol {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.setup code {
+  font-size: 0.9em;
+}
+
+.state-note {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+}
+
+.skeleton {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  border: 1px solid var(--border);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.skeleton-sidebar {
+  min-height: 22rem;
+}
+
+.skeleton-chart {
+  min-height: 20rem;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
