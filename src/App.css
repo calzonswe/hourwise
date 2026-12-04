@@ -1,0 +1,40 @@
+.app-main {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 3rem;
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+.layout {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.layout-main {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.period-caption {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  margin-bottom: 0.5rem;
+}
+
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: 20rem minmax(0, 1fr);
+    align-items: start;
+  }
+  .layout-sidebar {
+    position: sticky;
+    top: calc(var(--topbar-h) + 1.25rem);
+  }
+}
+
+.chart-note {
+  color: var(--text-secondary);
+  margin: 0;
+}
