@@ -92,7 +92,8 @@ p {
     transition-property: opacity, background-color, color !important;
   }
   .button:active,
-  .icon-button:active {
+  .icon-button:active,
+  .disclosure-toggle:active {
     transform: none;
   }
 }

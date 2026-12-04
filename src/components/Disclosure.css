@@ -9,6 +9,11 @@
   align-items: center;
   gap: 0.375rem;
   cursor: pointer;
+  transition: transform 100ms ease-out;
+}
+
+.disclosure-toggle:active {
+  transform: scale(0.97);
 }
 
 .disclosure-panel {
@@ -30,10 +35,6 @@
   color: var(--text-secondary);
   font-size: 0.9375rem;
   line-height: 1.6;
-}
-
-.disclosure.is-open .disclosure-inner {
-  padding-bottom: 0.25rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

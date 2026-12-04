@@ -16,7 +16,7 @@
   --caution-bg: #fdf1dc;
   --bar-bg: rgba(245, 245, 247, 0.72);
 
-  --chart-usage: #b8b8bf;
+  --chart-usage: #8e8e96;
   --chart-1: #0072b2;
   --chart-2: #d55e00;
   --chart-3: #009e73;
@@ -43,7 +43,7 @@
     --caution-bg: #33240a;
     --bar-bg: rgba(0, 0, 0, 0.62);
 
-    --chart-usage: #4a4a50;
+    --chart-usage: #7c7c84;
     --chart-1: #56b4e9;
     --chart-2: #e69f00;
     --chart-3: #3ccf9f;
@@ -55,5 +55,11 @@
   :root {
     --border: currentColor;
     --text-secondary: var(--text);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --bar-bg: var(--bg);
   }
 }
