@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { expect, test, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -50,4 +50,39 @@ test('error boundary shows a reload panel instead of a blank page', () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   render(<ErrorBoundary><Boom /></ErrorBoundary>)
   expect(screen.getByRole('button', { name: /Reload|Ladda om/ })).toBeInTheDocument()
+})
+
+test('about panel returns focus to the opener when closed', async () => {
+  const Host = () => {
+    const [open, setOpen] = useState(false)
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>About</button>
+        <AboutPanel open={open} version="v1" onClose={() => setOpen(false)} />
+      </>
+    )
+  }
+  wrap(<Host />)
+  const opener = screen.getByRole('button', { name: 'About' })
+  await userEvent.click(opener)
+  expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(opener).toHaveFocus()
+})
+
+test('about panel keeps focus when the parent passes a new onClose', () => {
+  const first = vi.fn()
+  const latest = vi.fn()
+  const ui = (onClose: () => void) => (
+    <LanguageProvider initial="en"><AboutPanel open version="v1" onClose={onClose} /></LanguageProvider>
+  )
+  const { rerender } = render(ui(first))
+  const dialog = screen.getByRole('dialog')
+  dialog.setAttribute('tabindex', '-1')
+  dialog.focus()
+  rerender(ui(latest))
+  expect(dialog).toHaveFocus()
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(first).not.toHaveBeenCalled()
+  expect(latest).toHaveBeenCalledTimes(1)
 })

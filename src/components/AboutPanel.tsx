@@ -8,13 +8,22 @@ export function AboutPanel({ open, version, onClose }: { open: boolean; version:
   const { t } = useI18n()
   const closeRef = useRef<HTMLButtonElement>(null)
 
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  })
+
   useEffect(() => {
     if (!open) return
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     closeRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCloseRef.current()
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      if (opener && opener.isConnected) opener.focus()
+    }
+  }, [open])
 
   return (
     <div className={`about${open ? ' is-open' : ''}`} inert={!open} aria-hidden={!open}>
