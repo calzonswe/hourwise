@@ -11,6 +11,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"sort"
 	"time"
 
 	"github.com/calzonswe/off-peak/server/internal/series"
@@ -21,6 +22,7 @@ const DefaultEndpoint = "https://api.opendata.esett.com"
 var (
 	ErrNotPublished = errors.New("esett profile not published")
 	ErrUnknownArea  = errors.New("unknown price area")
+	ErrRateLimited  = errors.New("esett rate limited")
 )
 
 // mba maps Swedish price areas to their eSett market balance area codes.
@@ -32,12 +34,13 @@ var mba = map[string]string{
 }
 
 type Client struct {
-	endpoint string
-	http     *http.Client
+	endpoint   string
+	http       *http.Client
+	RetryDelay time.Duration
 }
 
 func New(endpoint string) *Client {
-	return &Client{endpoint: endpoint, http: &http.Client{Timeout: 15 * time.Second}}
+	return &Client{endpoint: endpoint, http: &http.Client{Timeout: 15 * time.Second}, RetryDelay: 2 * time.Second}
 }
 
 // Profile returns the profile values and the time step between them.
@@ -52,13 +55,9 @@ func (c *Client) Profile(ctx context.Context, priceArea, gridArea string, from, 
 	q.Set("mba", code)
 	q.Set("mga", gridArea)
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.endpoint+"/EXP18/LoadProfile?"+q.Encode(), nil)
+	resp, err := c.get(ctx, c.endpoint+"/EXP18/LoadProfile?"+q.Encode())
 	if err != nil {
 		return nil, 0, err
-	}
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return nil, 0, fmt.Errorf("esett request failed: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -87,11 +86,46 @@ func (c *Client) Profile(ctx context.Context, priceArea, gridArea string, from, 
 	if len(out) == 0 {
 		return nil, 0, ErrNotPublished
 	}
-	step := time.Hour
-	if len(out) >= 2 && out[1].Start.Sub(out[0].Start) > 0 {
-		step = out[1].Start.Sub(out[0].Start)
+	sort.Slice(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
+	// The step is the smallest gap between consecutive points; gaps from
+	// dropped null rows are larger and therefore ignored.
+	step := time.Duration(0)
+	for i := 1; i < len(out); i++ {
+		if d := out[i].Start.Sub(out[i-1].Start); d > 0 && (step == 0 || d < step) {
+			step = d
+		}
+	}
+	if step == 0 {
+		step = time.Hour
 	}
 	return out, step, nil
+}
+
+// get performs the request, retrying once after RetryDelay on HTTP 429. The
+// caller closes the body of a returned response.
+func (c *Client) get(ctx context.Context, u string) (*http.Response, error) {
+	for attempt := 0; ; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.http.Do(req)
+		if err != nil {
+			return nil, fmt.Errorf("esett request failed: %w", err)
+		}
+		if resp.StatusCode != http.StatusTooManyRequests {
+			return resp, nil
+		}
+		resp.Body.Close()
+		if attempt > 0 {
+			return nil, ErrRateLimited
+		}
+		select {
+		case <-time.After(c.RetryDelay):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 }
 
 func iso(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }

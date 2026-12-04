@@ -52,7 +52,8 @@ func TestHomesSendsTokenAndParses(t *testing.T) {
 		io.WriteString(w, `{"data":{"viewer":{"homes":[
 			{"id":"h1","address":{"address1":"Storgatan 1","postalCode":"11122","city":"Stockholm"},
 			 "meteringPointData":{"priceAreaCode":"SE3","gridAreaCode":"STH"}},
-			{"id":"h2","address":{"address1":"Nowhere"},"meteringPointData":null}]}}}`)
+			{"id":"h2","address":{"address1":"Nowhere"},"meteringPointData":null},
+			{"id":"h3","address":{"address1":"Nogrid"},"meteringPointData":{"priceAreaCode":"SE3","gridAreaCode":""}}]}}}`)
 	})
 	c, _ := newClient(s.URL)
 	homes, err := c.Homes(context.Background())
@@ -185,5 +186,32 @@ func TestRejectsUnknownResolution(t *testing.T) {
 	c, _ := newClient("http://127.0.0.1:1")
 	if _, err := c.Consumption(context.Background(), "h", time.Now(), 1, Resolution("DAILY) { x }")); err == nil {
 		t.Fatal("expected error")
+	}
+}
+
+func TestPricesSkipsIncompleteNodes(t *testing.T) {
+	s := server(t, func(w http.ResponseWriter, req captured, _ string) {
+		io.WriteString(w, `{"data":{"viewer":{"home":{"currentSubscription":{"priceInfo":{"range":{"nodes":[
+			{"startsAt":"2026-11-01T00:00:00+01:00","total":null},
+			{"startsAt":null,"total":5},
+			{"startsAt":"2026-11-01T01:00:00+01:00","total":1.5}]}}}}}}}`)
+	})
+	c, _ := newClient(s.URL)
+	p, err := c.Prices(context.Background(), "h1", time.Now(), 24, Hourly)
+	if err != nil || len(p) != 1 || p[0].Total != 1.5 {
+		t.Fatalf("p=%+v err=%v", p, err)
+	}
+}
+
+func TestConsumptionSkipsNodesWithoutStart(t *testing.T) {
+	s := server(t, func(w http.ResponseWriter, req captured, _ string) {
+		io.WriteString(w, `{"data":{"viewer":{"home":{"consumption":{"nodes":[
+			{"from":null,"consumption":1,"unitCost":1},
+			{"from":"2026-11-01T01:00:00+01:00","consumption":2,"unitCost":3}]}}}}}`)
+	})
+	c, _ := newClient(s.URL)
+	n, err := c.Consumption(context.Background(), "h1", time.Now(), 24, Hourly)
+	if err != nil || len(n) != 1 || *n[0].KWh != 2 {
+		t.Fatalf("n=%+v err=%v", n, err)
 	}
 }

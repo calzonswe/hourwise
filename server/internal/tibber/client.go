@@ -100,8 +100,8 @@ func (c *Client) Homes(ctx context.Context) ([]Home, error) {
 	}
 	homes := []Home{}
 	for _, h := range out.Viewer.Homes {
-		if h.MeteringPointData == nil || h.MeteringPointData.PriceAreaCode == "" {
-			c.log.Warnf("tibber home %s has no metering point data, skipping it", h.ID)
+		if h.MeteringPointData == nil || h.MeteringPointData.PriceAreaCode == "" || h.MeteringPointData.GridAreaCode == "" {
+			c.log.Warnf("tibber home %s has incomplete metering point data, skipping it", h.ID)
 			continue
 		}
 		parts := []string{}
@@ -145,6 +145,9 @@ func (c *Client) Consumption(ctx context.Context, homeID string, from time.Time,
 	}
 	nodes := make([]series.Consumption, 0, len(out.Viewer.Home.Consumption.Nodes))
 	for _, n := range out.Viewer.Home.Consumption.Nodes {
+		if n.From.IsZero() {
+			continue
+		}
 		nodes = append(nodes, series.Consumption{Start: n.From, KWh: n.Consumption, Cost: n.UnitCost})
 	}
 	return nodes, nil
@@ -162,7 +165,7 @@ func (c *Client) Prices(ctx context.Context, homeID string, from time.Time, coun
 						Range *struct {
 							Nodes []struct {
 								StartsAt time.Time
-								Total    float64
+								Total    *float64
 							}
 						}
 					}
@@ -179,7 +182,10 @@ func (c *Client) Prices(ctx context.Context, homeID string, from time.Time, coun
 	}
 	prices := make([]series.Price, 0, len(h.CurrentSubscription.PriceInfo.Range.Nodes))
 	for _, n := range h.CurrentSubscription.PriceInfo.Range.Nodes {
-		prices = append(prices, series.Price{Start: n.StartsAt, Total: n.Total})
+		if n.Total == nil || n.StartsAt.IsZero() {
+			continue
+		}
+		prices = append(prices, series.Price{Start: n.StartsAt, Total: *n.Total})
 	}
 	return prices, nil
 }

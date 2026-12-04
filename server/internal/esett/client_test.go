@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -58,5 +59,55 @@ func TestHTTPError(t *testing.T) {
 	defer s.Close()
 	if _, _, err := New(s.URL).Profile(context.Background(), "SE4", "X", time.Now(), time.Now()); err == nil {
 		t.Fatal("expected error")
+	}
+}
+
+func TestRateLimitRetriesOnceThenSucceeds(t *testing.T) {
+	var calls int32
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if atomic.AddInt32(&calls, 1) == 1 {
+			w.WriteHeader(429)
+			return
+		}
+		io.WriteString(w, `[{"timestamp":"2026-11-01T00:00:00Z","quantity":1}]`)
+	}))
+	defer s.Close()
+	c := New(s.URL)
+	c.RetryDelay = time.Millisecond
+	if _, _, err := c.Profile(context.Background(), "SE3", "X", time.Now(), time.Now()); err != nil || calls != 2 {
+		t.Fatalf("err=%v calls=%d", err, calls)
+	}
+}
+
+func TestRateLimitTwiceFails(t *testing.T) {
+	var calls int32
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&calls, 1)
+		w.WriteHeader(429)
+	}))
+	defer s.Close()
+	c := New(s.URL)
+	c.RetryDelay = time.Millisecond
+	_, _, err := c.Profile(context.Background(), "SE3", "X", time.Now(), time.Now())
+	if !errors.Is(err, ErrRateLimited) || calls != 2 {
+		t.Fatalf("err=%v calls=%d", err, calls)
+	}
+}
+
+func TestStepFromSortedPointsAfterNullFirstRow(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `[
+			{"timestamp":"2026-11-01T00:00:00Z","quantity":null},
+			{"timestamp":"2026-11-01T00:30:00Z","quantity":3},
+			{"timestamp":"2026-11-01T00:15:00Z","quantity":2},
+			{"timestamp":"2026-11-01T00:45:00Z","quantity":4}]`)
+	}))
+	defer s.Close()
+	p, step, err := New(s.URL).Profile(context.Background(), "SE3", "X", time.Now(), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if step != 15*time.Minute || len(p) != 3 || p[0].Value != 2 || p[1].Value != 3 || p[2].Value != 4 {
+		t.Fatalf("step=%s p=%+v", step, p)
 	}
 }
