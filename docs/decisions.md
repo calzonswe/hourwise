@@ -29,3 +29,9 @@ Spec: `docs/specs/2026-12-04-modernize-and-redesign-design.md`
   / Framer Motion; switching chart library.
 - **No persistent data, so no data volume or backup procedure.** Everything can
   be re-fetched from Tibber; only `.env` needs a backup.
+
+## 2026-12-04 — R1: live API probe deferred
+
+No Tibber token available yet. Defaulting to HOURLY resolution and the expected GraphQL names
+(home(id: ID!), after: String, first: Int, field unitCost). Run tools/probe when a token exists
+and adjust the Tibber client if the results differ.
