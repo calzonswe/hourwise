@@ -63,3 +63,58 @@ test('home picker appears with several homes', async () => {
   await userEvent.selectOptions(screen.getByLabelText('Home'), 'h2')
   expect(onViewChange).toHaveBeenLastCalledWith({ home: 'h2', period: { kind: 'last32' } })
 })
+
+const phoneBar = (onViewChange = vi.fn()) =>
+  wrap(
+    <TopBar
+      homes={[{ id: 'h1', address: 'A', priceArea: 'SE3', gridArea: 'X' }]}
+      homeId="h1"
+      view={{ home: 'h1', period: { kind: 'month', month: '2026-11' } }}
+      maxMonth="2026-12"
+      onViewChange={onViewChange}
+      onOpenAbout={() => {}}
+    />
+  )
+
+test('phone menu closes on Escape and returns focus to the more button', async () => {
+  phoneBar()
+  const more = screen.getByRole('button', { name: 'More options' })
+  await userEvent.click(more)
+  expect(more).toHaveAttribute('aria-expanded', 'true')
+  expect(more.getAttribute('aria-controls')).toBeTruthy()
+  expect(document.getElementById(more.getAttribute('aria-controls')!)).not.toBeNull()
+  await userEvent.keyboard('{Escape}')
+  expect(more).toHaveAttribute('aria-expanded', 'false')
+  expect(more).toHaveFocus()
+})
+
+test('phone menu closes after choosing a period', async () => {
+  phoneBar()
+  const more = screen.getByRole('button', { name: 'More options' })
+  await userEvent.click(more)
+  await userEvent.click(screen.getByRole('button', { name: 'Last 32 days' }))
+  expect(more).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('phone menu stays open after switching language', async () => {
+  phoneBar()
+  const more = screen.getByRole('button', { name: 'More options' })
+  await userEvent.click(more)
+  await userEvent.click(screen.getByRole('button', { name: 'SV' }))
+  expect(screen.getByRole('button', { name: 'Fler val' })).toHaveAttribute('aria-expanded', 'true')
+})
+
+test('phone menu closes on mousedown outside the header', async () => {
+  phoneBar()
+  const more = screen.getByRole('button', { name: 'More options' })
+  await userEvent.click(more)
+  fireEvent.mouseDown(document.body)
+  expect(more).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('arrow keys with a modifier are ignored', () => {
+  const onChange = vi.fn()
+  wrap(<MonthNav month="2026-11" maxMonth="2026-12" onChange={onChange} />)
+  fireEvent.keyDown(window, { key: 'ArrowLeft', altKey: true })
+  expect(onChange).not.toHaveBeenCalled()
+})

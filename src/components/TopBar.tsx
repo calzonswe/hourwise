@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import type { ApiHome } from '../api/types'
 import { shiftMonth, type ViewState } from '../state/viewState'
@@ -20,10 +20,31 @@ export function TopBar(props: {
   const { t } = useI18n()
   const [menuOpen, setMenuOpen] = useState(false)
   const { view, onViewChange } = props
+  const controlsId = useId()
+  const headerRef = useRef<HTMLElement>(null)
+  const moreRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setMenuOpen(false)
+      moreRef.current?.focus()
+    }
+    const onDown = (e: MouseEvent) => {
+      if (!headerRef.current?.contains(e.target as Node)) setMenuOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('mousedown', onDown)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('mousedown', onDown)
+    }
+  }, [menuOpen])
   const lastMonth = view.period.kind === 'month' ? view.period.month : shiftMonth(props.maxMonth, -1)
 
   return (
-    <header className="topbar">
+    <header className="topbar" ref={headerRef}>
       <div className="topbar-inner">
         <h1 className="topbar-title">{t('app.name')}</h1>
 
@@ -41,20 +62,31 @@ export function TopBar(props: {
 
         <button
           type="button"
+          ref={moreRef}
           className="icon-button topbar-more"
+          aria-controls={controlsId}
           aria-label={t('nav.more')}
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((o) => !o)}>
           <Icon name="more" />
         </button>
 
-        <div className={`topbar-controls${menuOpen ? ' is-open' : ''}`}>
+        <div id={controlsId} className={`topbar-controls${menuOpen ? ' is-open' : ''}`}>
           {props.homeId && (
-            <HomePicker homes={props.homes} value={props.homeId} onChange={(home) => onViewChange({ ...view, home })} />
+            <HomePicker homes={props.homes} value={props.homeId} onChange={(home) => {
+                setMenuOpen(false)
+                onViewChange({ ...view, home })
+              }} />
           )}
-          <PeriodMenu period={view.period} lastMonth={lastMonth} onChange={(period) => onViewChange({ ...view, period })} />
+          <PeriodMenu period={view.period} lastMonth={lastMonth} onChange={(period) => {
+              setMenuOpen(false)
+              onViewChange({ ...view, period })
+            }} />
           <LanguageSwitch />
-          <button type="button" className="button" onClick={props.onOpenAbout}>
+          <button type="button" className="button" onClick={() => {
+              setMenuOpen(false)
+              props.onOpenAbout()
+            }}>
             {t('about.open')}
           </button>
         </div>

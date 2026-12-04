@@ -89,6 +89,10 @@
 }
 
 @media (max-width: 899px) {
+  .segmented button,
+  .icon-button {
+    min-height: 2.75rem;
+  }
   .topbar-more {
     display: inline-flex;
   }
