@@ -32,3 +32,6 @@ secrets
 #IntelliJ internal files
 .idea
 sentry.env
+# local secrets and caches
+.env
+server/.gocache
