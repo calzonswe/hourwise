@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dailyChartData, dailySummary, hourlyChartData, hourlySummary } from './chartData'
+import { dailyChartData, dailySummary, describedBy, hourlyChartData, hourlySummary } from './chartData'
 import { translate } from '../i18n'
 import type { Day } from '../calc/types'
 
@@ -63,10 +63,10 @@ test('hourly: NaN shares and prices become null; price line is dashed', () => {
 
 test('dailySummary: averages over finite days, omits prices when none', () => {
   expect(dailySummary([day, day], t, 'en')).toBe(
-    '2 days. Your average price 1.20 kr/kWh, monthly contract average 1.50 kr/kWh.'
+    'Days shown: 2. Your average price 1.20 kr/kWh, monthly contract average 1.50 kr/kWh.'
   )
   const empty: Day = { ...day, consumption: 0, actualKwhPrice: NaN, potentialCost: NaN }
-  expect(dailySummary([empty], t, 'en')).toBe('1 days.')
+  expect(dailySummary([empty], t, 'en')).toBe('Days shown: 1.')
 })
 
 test('hourlySummary: peak hours, skips household part when no profile', () => {
@@ -79,4 +79,9 @@ test('hourlySummary: peak hours, skips household part when no profile', () => {
   expect(hourlySummary({ consumption: c, profile: nulls as unknown as number[], meanPrice: nulls }, t)).toBe(
     'You use the most electricity around 18:00.'
   )
+})
+
+test('describedBy: only links a description when there is text', () => {
+  expect(describedBy('', 'x')).toBeUndefined()
+  expect(describedBy('Some text', 'x')).toBe('x')
 })

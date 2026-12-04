@@ -4,20 +4,21 @@ import './chartSetup'
 import type { Summary } from '../calc/summary'
 import { useI18n } from '../i18n'
 import { formatNumber } from '../i18n/format'
-import { hourlyChartData, hourlySummary } from './chartData'
+import { hourlyChartData, hourlySummary, describedBy } from './chartData'
 import { prefersReducedMotion, useChartColors } from './chartColors'
 
 export function HourlyChart({ hourly }: { hourly: Summary['hourly'] }) {
   const { t, lang } = useI18n()
   const c = useChartColors()
   const summaryId = useId()
+  const summary = hourlySummary(hourly, t)
   return (
     <>
     <Chart
       type="bar"
       aria-label={t('chart.hourly.title')}
       role="img"
-      aria-describedby={summaryId}
+      aria-describedby={describedBy(summary, summaryId)}
       data={hourlyChartData(hourly, c, t)}
       options={{
         responsive: true,
@@ -40,7 +41,11 @@ export function HourlyChart({ hourly }: { hourly: Summary['hourly'] }) {
         },
       }}
     />
-    <p className="sr-only" id={summaryId}>{hourlySummary(hourly, t)}</p>
+    {summary && (
+      <p className="sr-only" id={summaryId}>
+        {summary}
+      </p>
+    )}
     </>
   )
 }

@@ -46,8 +46,8 @@ export const en = {
   'chart.hourly.price': 'Mean price (kr/kWh)',
   'chart.hourly.explain':
     'Bars show when you use electricity on an average day. The line shows the average household in your area. Using less than average when prices are high, and more when they are low, is what saves money on hourly metering.',
-  'chart.daily.summary': '{days} days. Your average price {yours}, monthly contract average {monthly}.',
-  'chart.daily.summaryNoPrice': '{days} days.',
+  'chart.daily.summary': 'Days shown: {days}. Your average price {yours}, monthly contract average {monthly}.',
+  'chart.daily.summaryNoPrice': 'Days shown: {days}.',
   'chart.hourly.summary': 'You use the most electricity around {hour}:00; the average household peaks around {avgHour}:00.',
   'chart.hourly.summaryNoProfile': 'You use the most electricity around {hour}:00.',
   'explain.toggle': 'What does this mean?',

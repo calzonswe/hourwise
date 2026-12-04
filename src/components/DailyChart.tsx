@@ -4,20 +4,21 @@ import './chartSetup'
 import type { Day } from '../calc/types'
 import { useI18n } from '../i18n'
 import { formatNumber } from '../i18n/format'
-import { dailyChartData, dailySummary } from './chartData'
+import { dailyChartData, dailySummary, describedBy } from './chartData'
 import { prefersReducedMotion, useChartColors } from './chartColors'
 
 export function DailyChart({ days }: { days: Day[] }) {
   const { t, lang } = useI18n()
   const c = useChartColors()
   const summaryId = useId()
+  const summary = dailySummary(days, t, lang)
   return (
     <>
     <Chart
       type="bar"
       aria-label={t('chart.daily.title')}
       role="img"
-      aria-describedby={summaryId}
+      aria-describedby={describedBy(summary, summaryId)}
       data={dailyChartData(days, c, t, lang)}
       options={{
         responsive: true,
@@ -39,7 +40,11 @@ export function DailyChart({ days }: { days: Day[] }) {
         },
       }}
     />
-    <p className="sr-only" id={summaryId}>{dailySummary(days, t, lang)}</p>
+    {summary && (
+      <p className="sr-only" id={summaryId}>
+        {summary}
+      </p>
+    )}
     </>
   )
 }

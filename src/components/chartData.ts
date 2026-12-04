@@ -108,3 +108,6 @@ export function hourlySummary(h: Summary['hourly'], t: T): string {
   if (avg === null) return t('chart.hourly.summaryNoProfile', { hour: hh(mine) })
   return t('chart.hourly.summary', { hour: hh(mine), avgHour: hh(avg) })
 }
+
+/** Value for aria-describedby: the id when there is summary text, otherwise nothing. */
+export const describedBy = (summary: string, id: string): string | undefined => (summary ? id : undefined)
