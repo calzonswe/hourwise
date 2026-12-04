@@ -258,7 +258,8 @@ func (c *Client) query(ctx context.Context, q string, vars map[string]any, out a
 			if e.Extensions.Code == "UNAUTHENTICATED" {
 				return ErrUnauthorized
 			}
-			return fmt.Errorf("tibber query error %s: %s", e.Extensions.Code, e.Message)
+			// The message is not logged: servers may echo our input (even the token) in it.
+			return fmt.Errorf("tibber query error %s", e.Extensions.Code)
 		}
 		if err := json.Unmarshal(resp.Data, out); err != nil {
 			return fmt.Errorf("tibber data had an unexpected shape: %w", err)
