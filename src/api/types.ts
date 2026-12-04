@@ -1,3 +1,5 @@
+// Every `start`, `from` and `to` below is an RFC 3339 timestamp WITH an offset
+// (e.g. 2026-11-01T00:00:00+01:00 or 2026-10-31T23:00:00Z).
 export type Resolution = 'PT15M' | 'PT1H'
 
 export interface ApiHome {

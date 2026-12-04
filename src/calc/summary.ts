@@ -22,15 +22,25 @@ export function summarize(p: ApiPeriod): Summary {
   const nodes = toNodes(p)
   const aggregation = aggregateDays(nodes.consumption, nodes.price, nodes.profile)
 
-  let verdict = computeVerdict(aggregation, p.profileAvailable)
+  // An empty or all-zero profile is as good as no profile: every day would be dropped.
+  const profileAvailable = p.profileAvailable && p.profile.some((x) => x.value > 0)
+
+  let verdict = computeVerdict(aggregation, profileAvailable)
   let daysCovered = aggregation.days.length
 
-  if (!p.profileAvailable) {
+  if (!profileAvailable) {
     // Own numbers without the area comparison.
     const used = nodes.consumption.filter((c) => c.consumption != null)
     const consumption = used.reduce((s, c) => s + (c.consumption ?? 0), 0)
     const totalCost = used.reduce((s, c) => s + (c.unitCost ?? 0), 0)
-    daysCovered = new Set(used.map((c) => stockholmDateKey(new Date(c.from)))).size
+    // A day counts as covered only with at least 23 hours' worth of slots.
+    const slotsPerHour = p.resolution === 'PT15M' ? 4 : 1
+    const perDay = new Map<string, number>()
+    for (const c of used) {
+      const key = stockholmDateKey(new Date(c.from))
+      perDay.set(key, (perDay.get(key) ?? 0) + 1)
+    }
+    daysCovered = [...perDay.values()].filter((n) => n >= 23 * slotsPerHour).length
     verdict = {
       ...verdict,
       kind: consumption > 0 ? 'unavailable' : 'empty',

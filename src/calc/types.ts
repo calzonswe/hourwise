@@ -20,11 +20,11 @@ export interface Day {
   endTime: Date
   /** Total consumption in kWh */
   consumption: number
-  /** SEK per kWh actually paid */
+  /** SEK per kWh actually paid. NaN when the day has zero consumption; chart code must treat NaN as a gap. */
   actualKwhPrice: number
   /** SEK paid with hourly metering */
   totalCost: number
-  /** SEK that would have been paid on a profile (monthly-average) contract */
+  /** SEK that would have been paid on a profile (monthly-average) contract. NaN for an all-zero profile day; chart code must treat NaN as a gap. */
   potentialCost: number
   pricePeak: number
   priceTrough: number

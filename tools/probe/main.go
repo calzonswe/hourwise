@@ -91,9 +91,15 @@ func main() {
 
 	section("eSett profile sample for your area, yesterday")
 	mba := map[string]string{"SE1": "10Y1001A1001A44P", "SE2": "10Y1001A1001A45N", "SE3": "10Y1001A1001A46L", "SE4": "10Y1001A1001A47J"}[home.MeteringPointData.PriceAreaCode]
+	if mba == "" {
+		fmt.Println("unknown price area, skipping eSett")
+		return
+	}
+	// End is the next Stockholm midnight, so 23h and 25h DST days are right.
+	nextMidnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, stockholm).UTC()
 	v := url.Values{}
 	v.Set("start", yesterday.Format("2006-01-02T15:04:05.000Z"))
-	v.Set("end", yesterday.Add(24*time.Hour).Format("2006-01-02T15:04:05.000Z"))
+	v.Set("end", nextMidnight.Format("2006-01-02T15:04:05.000Z"))
 	v.Set("mba", mba)
 	v.Set("mga", home.MeteringPointData.GridAreaCode)
 	resp, err := client.Get("https://api.opendata.esett.com/EXP18/LoadProfile?" + v.Encode())
