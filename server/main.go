@@ -12,9 +12,15 @@ import (
 	"time"
 
 	"github.com/calzonswe/off-peak/server/internal/api"
+	"github.com/calzonswe/off-peak/server/internal/cache"
 	"github.com/calzonswe/off-peak/server/internal/config"
+	"github.com/calzonswe/off-peak/server/internal/esett"
+	"github.com/calzonswe/off-peak/server/internal/tibber"
 	"github.com/sirupsen/logrus"
 )
+
+// resolution is the Tibber data step (R1 in docs/decisions.md; not yet probed live).
+const resolution = tibber.Hourly
 
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
@@ -37,7 +43,17 @@ func main() {
 		log.Error(`tibber token not set – see README "Setup"`)
 	}
 
-	handler := api.NewRouter(api.Deps{Log: log, StaticDir: *static, Version: version})
+	handler := api.NewRouter(api.Deps{
+		Tibber:          tibber.New(cfg.TibberEndpoint, cfg.TibberToken, log),
+		Esett:           esett.New(cfg.EsettEndpoint),
+		Cache:           cache.New(200, time.Now),
+		Log:             log,
+		Now:             time.Now,
+		TokenConfigured: cfg.TibberToken != "",
+		Resolution:      resolution,
+		StaticDir:       *static,
+		Version:         version,
+	})
 
 	srv := &http.Server{Addr: ":" + cfg.Port, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

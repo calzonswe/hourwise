@@ -52,3 +52,7 @@ The verdict and all other numbers are unchanged (their golden file did not chang
 
 - Periods now start and end at Stockholm midnight (the old app used UTC midnight), so monthly totals for the same month differ slightly from the old app, although the calculation itself is identical for the same data.
 - A tie (hourly cost exactly equal to the monthly-average cost) is shown as "You saved 0 kr"; the old app showed "you paid more".
+
+## 2026-12-04 — Resolution
+
+- Resolution set to HOURLY in server/main.go (R1 not yet probed).

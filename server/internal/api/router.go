@@ -2,20 +2,43 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
+	"github.com/calzonswe/off-peak/server/internal/cache"
+	"github.com/calzonswe/off-peak/server/internal/series"
+	"github.com/calzonswe/off-peak/server/internal/tibber"
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
 )
 
-// Deps are everything the handlers need. Fields are added in Task 13.
+// TibberAPI is the part of the Tibber client the handlers use.
+type TibberAPI interface {
+	Homes(ctx context.Context) ([]tibber.Home, error)
+	Consumption(ctx context.Context, homeID string, from time.Time, count int, res tibber.Resolution) ([]series.Consumption, error)
+	Prices(ctx context.Context, homeID string, from time.Time, count int, res tibber.Resolution) ([]series.Price, error)
+}
+
+// EsettAPI is the part of the eSett client the handlers use.
+type EsettAPI interface {
+	Profile(ctx context.Context, priceArea, gridArea string, from, to time.Time) ([]series.Profile, time.Duration, error)
+}
+
+// Deps are everything the handlers need.
 type Deps struct {
-	Log       logrus.FieldLogger
-	StaticDir string
-	Version   string
+	Tibber          TibberAPI
+	Esett           EsettAPI
+	Cache           *cache.Cache
+	Log             logrus.FieldLogger
+	Now             func() time.Time
+	TokenConfigured bool
+	Resolution      tibber.Resolution
+	StaticDir       string
+	Version         string
 }
 
 type apiError struct {
@@ -29,7 +52,11 @@ func NewRouter(d Deps) http.Handler {
 	r := gin.New()
 	r.Use(gin.Recovery())
 
+	h := &handlers{d: d}
 	r.GET("/healthz", func(c *gin.Context) { c.String(http.StatusOK, "OK") })
+	r.GET("/api/status", h.status)
+	r.GET("/api/homes", h.homes)
+	r.GET("/api/period", h.period)
 	r.NoRoute(func(c *gin.Context) { serveStatic(c, d.StaticDir) })
 	return r
 }
