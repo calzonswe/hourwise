@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,38 +16,103 @@ import (
 	"github.com/calzonswe/off-peak/server/internal/period"
 	"github.com/calzonswe/off-peak/server/internal/series"
 	"github.com/calzonswe/off-peak/server/internal/tibber"
+	"github.com/gin-gonic/gin"
 )
 
 type fakeTibber struct {
+	mu          sync.Mutex
 	homes       []tibber.Home
 	homesErr    error
 	consumption []series.Consumption
 	prices      []series.Price
 	dataErr     error
+	generate    bool // build complete hourly data for the requested range
 	calls       int
+	homesCalls  int
+	dataCalls   int
+	lastHome    string
+	lastFrom    time.Time
+	lastCount   int
+	block       func() // called inside Consumption, before returning
 }
 
 func (f *fakeTibber) Homes(context.Context) ([]tibber.Home, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.calls++
+	f.homesCalls++
 	return f.homes, f.homesErr
 }
-func (f *fakeTibber) Consumption(context.Context, string, time.Time, int, tibber.Resolution) ([]series.Consumption, error) {
+
+func (f *fakeTibber) Consumption(_ context.Context, id string, from time.Time, count int, _ tibber.Resolution) ([]series.Consumption, error) {
+	f.mu.Lock()
 	f.calls++
+	f.dataCalls++
+	f.lastHome, f.lastFrom, f.lastCount = id, from, count
+	block := f.block
+	f.mu.Unlock()
+	if block != nil {
+		block()
+	}
+	if f.generate {
+		var c []series.Consumption
+		for i := 0; i < count; i++ {
+			c = append(c, series.Consumption{Start: from.Add(time.Duration(i) * time.Hour), KWh: fp(1), Cost: fp(1.5)})
+		}
+		return c, f.dataErr
+	}
 	return f.consumption, f.dataErr
 }
-func (f *fakeTibber) Prices(context.Context, string, time.Time, int, tibber.Resolution) ([]series.Price, error) {
+
+func (f *fakeTibber) Prices(_ context.Context, _ string, from time.Time, count int, _ tibber.Resolution) ([]series.Price, error) {
+	f.mu.Lock()
 	f.calls++
+	f.mu.Unlock()
+	if f.generate {
+		var p []series.Price
+		for i := 0; i < count; i++ {
+			p = append(p, series.Price{Start: from.Add(time.Duration(i) * time.Hour), Total: 1.5})
+		}
+		return p, f.dataErr
+	}
 	return f.prices, f.dataErr
 }
 
 type fakeEsett struct {
-	profile []series.Profile
-	err     error
+	profile  []series.Profile
+	err      error
+	step     time.Duration // 0 = one hour
+	generate bool          // build a complete hourly profile for the requested range
+	calls    int
+	lastFrom time.Time
+	lastTo   time.Time
+	onCall   func()
 }
 
-func (f *fakeEsett) Profile(context.Context, string, string, time.Time, time.Time) ([]series.Profile, time.Duration, error) {
-	return f.profile, time.Hour, f.err
+func (f *fakeEsett) Profile(_ context.Context, _, _ string, from, to time.Time) ([]series.Profile, time.Duration, error) {
+	f.calls++
+	f.lastFrom, f.lastTo = from, to
+	if f.onCall != nil {
+		f.onCall()
+	}
+	step := f.step
+	if step == 0 {
+		step = time.Hour
+	}
+	if f.generate && f.err == nil {
+		var pr []series.Profile
+		for t := from; t.Before(to); t = t.Add(step) {
+			pr = append(pr, series.Profile{Start: t, Value: 100})
+		}
+		return pr, step, nil
+	}
+	return f.profile, step, f.err
 }
+
+// clock is a movable "now" shared by the cache and the handlers.
+type clock struct{ t time.Time }
+
+func (c *clock) now() time.Time { return c.t }
 
 var testNow = time.Date(2026, 12, 4, 12, 0, 0, 0, period.Stockholm)
 
@@ -69,16 +136,22 @@ func novemberData() ([]series.Consumption, []series.Price, []series.Profile) {
 }
 
 func setup(t *testing.T) (*fakeTibber, *fakeEsett, Deps) {
+	ft, fe, d, _ := setupClock(t)
+	return ft, fe, d
+}
+
+func setupClock(t *testing.T) (*fakeTibber, *fakeEsett, Deps, *clock) {
 	t.Helper()
+	clk := &clock{t: testNow}
 	c, p, pr := novemberData()
 	ft := &fakeTibber{homes: []tibber.Home{{ID: "h1", Address: "Storgatan 1, Stockholm", PriceArea: "SE3", GridArea: "STH"}}, consumption: c, prices: p}
 	fe := &fakeEsett{profile: pr}
 	log, _ := newTestLogger()
 	return ft, fe, Deps{
-		Tibber: ft, Esett: fe, Cache: cache.New(200, func() time.Time { return testNow }),
-		Log: log, Now: func() time.Time { return testNow }, TokenConfigured: true,
+		Tibber: ft, Esett: fe, Cache: cache.New(200, clk.now),
+		Log: log, Now: clk.now, TokenConfigured: true,
 		Resolution: tibber.Hourly, Version: "test",
-	}
+	}, clk
 }
 
 func decode(t *testing.T, body string, v any) {
@@ -244,4 +317,9 @@ func TestUpstreamErrorTextNeverReachesBrowser(t *testing.T) {
 	if strings.Contains(rec.Body.String(), "secret upstream detail") {
 		t.Fatalf("leaked: %s", rec.Body.String())
 	}
+}
+
+func ginContext(rec *httptest.ResponseRecorder) (*gin.Context, *gin.Engine) {
+	gin.SetMode(gin.ReleaseMode)
+	return gin.CreateTestContext(rec)
 }

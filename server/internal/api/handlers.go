@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/calzonswe/off-peak/server/internal/period"
@@ -15,7 +16,10 @@ import (
 
 const jsonContentType = "application/json; charset=utf-8"
 
-type handlers struct{ d Deps }
+type handlers struct {
+	d      Deps
+	flight flight
+}
 
 type statusResponse struct {
 	TokenConfigured bool   `json:"tokenConfigured"`
@@ -102,29 +106,52 @@ func (h *handlers) period(c *gin.Context) {
 	}
 
 	key := "period:" + home.ID + ":" + p.Label
-	if b, ok := h.d.Cache.Get(key); ok {
-		c.Data(http.StatusOK, jsonContentType, b)
-		return
+	if p.Label == "last32" {
+		key += ":" + p.From.Format("2006-01-02")
 	}
-
-	resp, err := h.buildPeriod(ctx, *home, p)
+	b, err := h.fetchOnce(ctx, key, func() ([]byte, time.Duration, error) {
+		resp, err := h.buildPeriod(ctx, *home, p)
+		if err != nil {
+			return nil, 0, err
+		}
+		b, err := json.Marshal(resp)
+		if err != nil {
+			return nil, 0, err
+		}
+		return b, h.periodTTL(p, resp), nil
+	})
 	if err != nil {
 		h.fail(c, err)
 		return
 	}
-	b, err := json.Marshal(resp)
-	if err != nil {
-		h.fail(c, err)
-		return
-	}
-	// Complete past periods are kept until restart (ttl 0). The current
-	// month, last32 and periods without a profile are refreshed hourly.
-	ttl := time.Duration(0)
-	if p.Partial || !resp.ProfileAvailable {
-		ttl = time.Hour
-	}
-	h.d.Cache.Set(key, b, ttl)
 	c.Data(http.StatusOK, jsonContentType, b)
+}
+
+// settleWindow is how long after a month ends Tibber and eSett may still
+// correct or add data. Until then the cached month is refreshed hourly.
+const settleWindow = 72 * time.Hour
+
+// periodTTL decides how long a built period may be cached. 0 means "until
+// restart", which is only safe for a settled, complete month.
+func (h *handlers) periodTTL(p period.Period, resp periodResponse) time.Duration {
+	slots := p.Hours() * int(time.Hour/stepOf(resp.Resolution))
+	complete := !p.Partial &&
+		!h.d.Now().Before(p.To.Add(settleWindow)) &&
+		len(resp.Gaps) == 0 &&
+		resp.ProfileAvailable &&
+		len(resp.Profile) == len(resp.Consumption) &&
+		len(resp.Profile) == slots
+	if complete {
+		return 0
+	}
+	return time.Hour
+}
+
+func stepOf(resolution string) time.Duration {
+	if resolution == "PT15M" {
+		return 15 * time.Minute
+	}
+	return time.Hour
 }
 
 func (h *handlers) buildPeriod(ctx context.Context, home tibber.Home, p period.Period) (periodResponse, error) {
@@ -133,19 +160,19 @@ func (h *handlers) buildPeriod(ctx context.Context, home tibber.Home, p period.P
 
 	consumption, err := h.d.Tibber.Consumption(ctx, home.ID, p.From, count, res)
 	if err != nil {
-		return periodResponse{}, err
+		return periodResponse{}, upstreamError{err}
 	}
 	prices, err := h.d.Tibber.Prices(ctx, home.ID, p.From, count, res)
 	if err != nil {
+		return periodResponse{}, upstreamError{err}
+	}
+	if err := ctx.Err(); err != nil {
 		return periodResponse{}, err
 	}
 
-	// Any eSett error means "profile unavailable": the user still gets their own data.
-	profileAvailable := true
-	profile, profileStep, err := h.d.Esett.Profile(ctx, home.PriceArea, home.GridArea, p.From, p.To)
-	if err != nil {
-		h.d.Log.Warnf("esett profile missing for %s %s: %v", home.GridArea, p.Label, err)
-		profileAvailable, profile, profileStep = false, nil, 0
+	profile, profileStep, profileAvailable := h.loadProfile(ctx, home, p)
+	if err := ctx.Err(); err != nil {
+		return periodResponse{}, err
 	}
 
 	aligned, err := series.Align(consumption, res.Step(), prices, res.Step(), profile, profileStep)
@@ -170,19 +197,113 @@ func (h *handlers) buildPeriod(ctx context.Context, home tibber.Home, p period.P
 	}, nil
 }
 
-func (h *handlers) loadHomes(ctx context.Context) ([]tibber.Home, error) {
-	if b, ok := h.d.Cache.Get("homes"); ok {
-		var homes []tibber.Home
-		if json.Unmarshal(b, &homes) == nil {
-			return homes, nil
-		}
+// loadProfile asks eSett for the load profile. Any problem there means "profile
+// unavailable": the user still gets their own data. A cancelled request is
+// caught by the caller (ctx.Err) before anything is cached.
+func (h *handlers) loadProfile(ctx context.Context, home tibber.Home, p period.Period) ([]series.Profile, time.Duration, bool) {
+	// Never ask for the future: stop at the start of today (Stockholm).
+	n := h.d.Now().In(period.Stockholm)
+	today := time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, period.Stockholm)
+	end := p.To
+	if today.Before(end) {
+		end = today
 	}
-	homes, err := h.d.Tibber.Homes(ctx)
+	if !p.From.Before(end) {
+		h.d.Log.Infof("no complete day to ask eSett about for %s", p.Label)
+		return nil, 0, false
+	}
+	profile, step, err := h.d.Esett.Profile(ctx, home.PriceArea, home.GridArea, p.From, end)
+	if err != nil {
+		h.d.Log.Warnf("esett profile missing for %s %s: %v", home.GridArea, p.Label, err)
+		return nil, 0, false
+	}
+	if len(profile) > 0 && step != 15*time.Minute && step != 30*time.Minute && step != time.Hour {
+		h.d.Log.Warnf("esett profile has unsupported step %s", step)
+		return nil, 0, false
+	}
+	return profile, step, true
+}
+
+// upstreamError marks an error from a Tibber call, so fail() can tell an
+// outage apart from a bug in our own code.
+type upstreamError struct{ err error }
+
+func (e upstreamError) Error() string { return e.err.Error() }
+func (e upstreamError) Unwrap() error { return e.err }
+
+// fetchOnce returns the cached value for key or builds it, letting only one
+// request per key build at a time. Others wait and re-check the cache. Errors
+// are never cached.
+func (h *handlers) fetchOnce(ctx context.Context, key string, build func() ([]byte, time.Duration, error)) ([]byte, error) {
+	for {
+		if b, ok := h.d.Cache.Get(key); ok {
+			return b, nil
+		}
+		wait, release := h.flight.acquire(key)
+		if wait != nil {
+			select {
+			case <-wait:
+				continue
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		// We are the leader. Someone may have finished just before we got here.
+		if b, ok := h.d.Cache.Get(key); ok {
+			release()
+			return b, nil
+		}
+		b, ttl, err := build()
+		if err == nil {
+			h.d.Cache.Set(key, b, ttl)
+		}
+		release()
+		return b, err
+	}
+}
+
+// flight tracks which keys are being built right now.
+type flight struct {
+	mu sync.Mutex
+	m  map[string]chan struct{}
+}
+
+// acquire returns a channel to wait on if someone else is building key, or
+// otherwise a release function the new leader must call when done.
+func (f *flight) acquire(key string) (<-chan struct{}, func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if ch, ok := f.m[key]; ok {
+		return ch, nil
+	}
+	if f.m == nil {
+		f.m = map[string]chan struct{}{}
+	}
+	ch := make(chan struct{})
+	f.m[key] = ch
+	return nil, func() {
+		f.mu.Lock()
+		delete(f.m, key)
+		f.mu.Unlock()
+		close(ch)
+	}
+}
+
+func (h *handlers) loadHomes(ctx context.Context) ([]tibber.Home, error) {
+	b, err := h.fetchOnce(ctx, "homes", func() ([]byte, time.Duration, error) {
+		homes, err := h.d.Tibber.Homes(ctx)
+		if err != nil {
+			return nil, 0, upstreamError{err}
+		}
+		b, err := json.Marshal(homes)
+		return b, 5 * time.Minute, err
+	})
 	if err != nil {
 		return nil, err
 	}
-	if b, err := json.Marshal(homes); err == nil {
-		h.d.Cache.Set("homes", b, 5*time.Minute)
+	var homes []tibber.Home
+	if err := json.Unmarshal(b, &homes); err != nil {
+		return nil, err
 	}
 	return homes, nil
 }
@@ -191,6 +312,9 @@ func (h *handlers) loadHomes(ctx context.Context) ([]tibber.Home, error) {
 // log only, never to the browser.
 func (h *handlers) fail(c *gin.Context, err error) {
 	switch {
+	case errors.Is(err, context.Canceled):
+		h.d.Log.Info("client went away")
+		c.AbortWithStatus(499)
 	case errors.Is(err, tibber.ErrNoToken):
 		h.d.Log.Error(`tibber token not set – see README "Setup"`)
 		c.JSON(http.StatusServiceUnavailable, apiError{Error: "token_missing"})
@@ -200,9 +324,12 @@ func (h *handlers) fail(c *gin.Context, err error) {
 	case errors.Is(err, tibber.ErrRateLimited):
 		h.d.Log.Warn("tibber rate limited, retried")
 		c.JSON(http.StatusServiceUnavailable, apiError{Error: "rate_limited"})
-	default:
+	case errors.As(err, new(upstreamError)):
 		h.d.Log.Warnf("tibber request failed: %v", err)
 		c.JSON(http.StatusBadGateway, apiError{Error: "tibber_unreachable"})
+	default:
+		h.d.Log.Errorf("internal error: %v", err)
+		c.JSON(http.StatusInternalServerError, apiError{Error: "internal"})
 	}
 }
 

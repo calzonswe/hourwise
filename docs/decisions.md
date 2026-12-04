@@ -56,3 +56,11 @@ The verdict and all other numbers are unchanged (their golden file did not chang
 ## 2026-12-04 — Resolution
 
 - Resolution set to HOURLY in server/main.go (R1 not yet probed).
+
+## 2026-12-04 — Period caching rules (server)
+
+- A month is kept "until restart" only when it is complete and settled: it ended at least 72 hours ago (settle window, because Tibber and eSett can still add or correct data for a few days), has no missing days, has an eSett profile, and consumption and profile both have every expected slot. Anything else is cached for 1 hour.
+- Considered and rejected: keeping every past month forever (a month fetched right after it ended could be stored incomplete until the next restart).
+- The eSett request stops at the start of today (Stockholm); it never asks for future data.
+- Identical simultaneous requests share one upstream fetch (small in-house guard, no new dependency).
+- Tibber GraphQL error messages are not logged, only their code, because a server can echo our input (including the token) in the message.
