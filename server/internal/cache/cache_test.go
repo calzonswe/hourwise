@@ -65,3 +65,18 @@ func TestOverwriteKeepsSize(t *testing.T) {
 		t.Fatalf("v=%q len=%d", v, c.Len())
 	}
 }
+
+func TestSetSweepsExpiredBeforeEvictingBySize(t *testing.T) {
+	clk := &clock{t: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	c := New(2, clk.now)
+	c.Set("old-forever", []byte("1"), 0)
+	c.Set("short", []byte("2"), time.Minute)
+	clk.t = clk.t.Add(2 * time.Minute)
+	c.Set("new", []byte("3"), 0)
+	if _, ok := c.Get("old-forever"); !ok {
+		t.Fatal("a live entry was evicted while an expired one was available")
+	}
+	if c.Len() != 2 {
+		t.Fatalf("len = %d, want 2", c.Len())
+	}
+}

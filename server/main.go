@@ -55,7 +55,7 @@ func main() {
 		Version:         version,
 	})
 
-	srv := &http.Server{Addr: ":" + cfg.Port, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: ":" + cfg.Port, Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -68,7 +68,7 @@ func main() {
 
 	<-ctx.Done()
 	log.Info("shutting down")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second) // Docker waits 10 s before killing
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.WithError(err).Error("shutdown did not finish cleanly")

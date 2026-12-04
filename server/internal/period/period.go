@@ -36,6 +36,9 @@ func Month(ym string, now time.Time) (Period, error) {
 	if err != nil {
 		return Period{}, ErrBadMonth
 	}
+	if from.Year() < 2015 {
+		return Period{}, ErrBadMonth
+	}
 	n := now.In(Stockholm)
 	current := time.Date(n.Year(), n.Month(), 1, 0, 0, 0, 0, Stockholm)
 	if from.After(current) {

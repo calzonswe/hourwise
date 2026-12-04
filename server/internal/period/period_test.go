@@ -48,7 +48,7 @@ func TestCurrentMonthIsPartial(t *testing.T) {
 }
 
 func TestMonthValidation(t *testing.T) {
-	for _, bad := range []string{"", "2026-13", "2026-1", "26-11", "2026-11-01", "abcd-ef"} {
+	for _, bad := range []string{"", "2026-13", "2026-1", "26-11", "2026-11-01", "abcd-ef", "2014-12", "0001-01"} {
 		if _, err := Month(bad, now); !errors.Is(err, ErrBadMonth) {
 			t.Errorf("%q: err = %v", bad, err)
 		}

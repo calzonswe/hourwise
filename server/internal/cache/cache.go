@@ -50,8 +50,22 @@ func (c *Cache) Set(key string, value []byte, ttl time.Duration) {
 		c.order = append(c.order, key)
 	}
 	c.entries[key] = entry{value: value, expires: expires}
+	if len(c.order) > c.max {
+		c.sweepExpired()
+	}
 	for len(c.order) > c.max {
 		c.remove(c.order[0])
+	}
+}
+
+// sweepExpired drops entries past their expiry, so a size limit never evicts a
+// live entry while a dead one is still taking up room. Caller holds c.mu.
+func (c *Cache) sweepExpired() {
+	now := c.now()
+	for _, k := range append([]string(nil), c.order...) {
+		if e := c.entries[k]; !e.expires.IsZero() && !now.Before(e.expires) {
+			c.remove(k)
+		}
 	}
 }
 
