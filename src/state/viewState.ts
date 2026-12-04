@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type PeriodSelection = { kind: 'month'; month: string } | { kind: 'last32' }
 
@@ -49,13 +49,15 @@ export function serializeView(v: ViewState): string {
 
 /** View state mirrored to the URL, so reload, bookmarks and the back button work. */
 export function useViewState(now: () => Date = () => new Date()): [ViewState, (v: ViewState) => void] {
+  const nowRef = useRef(now)
+  nowRef.current = now
   const [view, setViewState] = useState(() => parseView(window.location.search, now()))
 
   useEffect(() => {
-    const onPop = () => setViewState(parseView(window.location.search, now()))
+    const onPop = () => setViewState(parseView(window.location.search, nowRef.current()))
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-  }, [now])
+  }, [])
 
   const setView = useCallback((v: ViewState) => {
     setViewState(v)

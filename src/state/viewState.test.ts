@@ -29,3 +29,15 @@ test('serialize round-trips', () => {
   expect(parseView(serializeView(v), now)).toEqual(v)
   expect(serializeView({ home: null, period: { kind: 'last32' } })).toBe('?range=last32')
 })
+
+test('useViewState attaches the popstate listener once', async () => {
+  const { renderHook } = await import('@testing-library/react')
+  const { vi } = await import('vitest')
+  const { useViewState } = await import('./viewState')
+  const add = vi.spyOn(window, 'addEventListener')
+  const { rerender } = renderHook(() => useViewState(() => new Date('2026-12-04T12:00:00Z')))
+  rerender()
+  rerender()
+  expect(add.mock.calls.filter((c) => c[0] === 'popstate')).toHaveLength(1)
+  add.mockRestore()
+})
