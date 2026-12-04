@@ -1,0 +1,31 @@
+# Decisions
+
+Each entry records what was chosen, why, and what was rejected.
+
+## 2026-12-04 — Modernize and redesign
+
+Spec: `docs/specs/2026-12-04-modernize-and-redesign-design.md`
+
+- **Tibber personal access token instead of OAuth login.** The app runs for one
+  household on a home server; OAuth requires developer credentials issued by
+  Tibber. Rejected: OAuth only; both token and OAuth (more code and testing).
+- **Token stays on the server.** The server makes all Tibber calls so the token
+  never reaches the browser. Rejected: browser calling Tibber directly.
+- **Snapshots and Firebase removed.** Single-household use gains little from
+  shareable links, and it removes the only cloud dependency. Rejected: local
+  SQLite snapshots; keeping Firebase.
+- **English and Swedish with a switch.** Rejected: English only; Swedish only.
+- **Verdict-first layout, sidebar on desktop, single column on phone.**
+  Rejected: charts first; dashboard grid; single column everywhere; tabs.
+- **Periods: this month, last month, last 32 days, plus month stepping.**
+  Rejected: fixed three only; free date range.
+- **Fresh frontend keeping the calculation code; Go server updated in place.**
+  The screens are being redesigned anyway, so upgrading old screens first would
+  be wasted work. Rejected: step-by-step in-place upgrade; server-rendered
+  rewrite.
+- **Removed Sentry, Redux, React Router, momentjs, k8s config.** Fewer
+  dependencies; no data leaves the server. Rejected: keeping them.
+- **No animation library; Chart.js kept and upgraded to v4.** Rejected: Motion
+  / Framer Motion; switching chart library.
+- **No persistent data, so no data volume or backup procedure.** Everything can
+  be re-fetched from Tibber; only `.env` needs a backup.
