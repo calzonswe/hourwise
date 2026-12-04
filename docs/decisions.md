@@ -41,3 +41,9 @@ and adjust the Tibber client if the results differ.
 The old app skipped the first price of each hour of day when computing the "mean price"
 line in the hour-of-day chart. Fixed; the golden file for that line was regenerated.
 The verdict and all other numbers are unchanged (their golden file did not change).
+
+## 2026-12-04 — Server simplifications
+
+- Removed the HSTS/HTTPS-redirect middleware: on a home server, TLS belongs to the reverse proxy.
+- Replaced gin-contrib/static with a 15-line static handler (one dependency fewer, tested against path traversal).
+- Graceful shutdown on SIGTERM so `docker compose stop` finishes in-flight requests.
