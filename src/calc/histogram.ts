@@ -26,20 +26,14 @@ export function profileShares(profile: ProfileNode[]): number[] {
   return absolutes.map((v) => (v / total) * 100)
 }
 
-/**
- * Mean price per hour of day.
- * NOTE: carries the old app's bug (the first price of each hour is skipped);
- * fixed deliberately in Task 5 so the golden comparison stays meaningful.
- */
-export function meanPrice(price: PriceNode[]): number[] {
-  const hours: { [key: number]: number[] } = {}
-  price.forEach((node) => {
+/** Mean price per hour of day (24 entries, null where an hour has no prices). */
+export function meanPricePerHour(price: PriceNode[]): (number | null)[] {
+  const sums = emptyDay()
+  const counts = emptyDay()
+  for (const node of price) {
     const h = stockholmHour(new Date(node.startsAt))
-    if (!hours[h]) {
-      hours[h] = []
-    } else {
-      hours[h].push(node.total)
-    }
-  })
-  return Object.values(hours).map((values) => values.reduce((a, b) => a + b, 0) / values.length)
+    sums[h] += node.total
+    counts[h] += 1
+  }
+  return sums.map((s, h) => (counts[h] === 0 ? null : s / counts[h]))
 }

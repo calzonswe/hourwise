@@ -35,3 +35,9 @@ Spec: `docs/specs/2026-12-04-modernize-and-redesign-design.md`
 No Tibber token available yet. Defaulting to HOURLY resolution and the expected GraphQL names
 (home(id: ID!), after: String, first: Int, field unitCost). Run tools/probe when a token exists
 and adjust the Tibber client if the results differ.
+
+## 2026-12-04 — Fixed mean price per hour
+
+The old app skipped the first price of each hour of day when computing the "mean price"
+line in the hour-of-day chart. Fixed; the golden file for that line was regenerated.
+The verdict and all other numbers are unchanged (their golden file did not change).
