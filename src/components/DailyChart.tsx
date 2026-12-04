@@ -1,21 +1,23 @@
-import { BarElement, CategoryScale, Chart as ChartJS, Legend, LineElement, LinearScale, PointElement, Tooltip } from 'chart.js'
+import { useId } from 'react'
 import { Chart } from 'react-chartjs-2'
+import './chartSetup'
 import type { Day } from '../calc/types'
 import { useI18n } from '../i18n'
 import { formatNumber } from '../i18n/format'
-import { dailyChartData } from './chartData'
+import { dailyChartData, dailySummary } from './chartData'
 import { prefersReducedMotion, useChartColors } from './chartColors'
-
-ChartJS.register(BarElement, CategoryScale, Legend, LineElement, LinearScale, PointElement, Tooltip)
 
 export function DailyChart({ days }: { days: Day[] }) {
   const { t, lang } = useI18n()
   const c = useChartColors()
+  const summaryId = useId()
   return (
+    <>
     <Chart
       type="bar"
       aria-label={t('chart.daily.title')}
       role="img"
+      aria-describedby={summaryId}
       data={dailyChartData(days, c, t, lang)}
       options={{
         responsive: true,
@@ -37,5 +39,7 @@ export function DailyChart({ days }: { days: Day[] }) {
         },
       }}
     />
+    <p className="sr-only" id={summaryId}>{dailySummary(days, t, lang)}</p>
+    </>
   )
 }

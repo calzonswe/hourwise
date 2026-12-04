@@ -2,14 +2,14 @@ import type { ChartData } from 'chart.js'
 import type { Day } from '../calc/types'
 import type { Summary } from '../calc/summary'
 import type { Lang, MessageKey } from '../i18n'
-import { formatDayLabel } from '../i18n/format'
+import { formatDayLabel, formatPrice } from '../i18n/format'
 import type { ChartColors } from './chartColors'
 
-type T = (key: MessageKey) => string
+type T = (key: MessageKey, vars?: Record<string, string | number>) => string
 type Mixed = ChartData<'bar' | 'line', (number | null)[], string>
 
 /** NaN and Infinity become null so Chart.js draws a gap instead of garbage. */
-const finiteOrNull = (v: number): number | null => (Number.isFinite(v) ? v : null)
+const finiteOrNull = (v: number | null): number | null => (v !== null && Number.isFinite(v) ? v : null)
 
 const line = (label: string, data: (number | null)[], color: string, yAxisID: string) => ({
   type: 'line' as const,
@@ -22,7 +22,7 @@ const line = (label: string, data: (number | null)[], color: string, yAxisID: st
   pointRadius: 0,
   pointHoverRadius: 4,
   tension: 0.25,
-  spanGaps: true,
+  spanGaps: false,
 })
 
 export function dailyChartData(days: Day[], c: ChartColors, t: T, lang: Lang): Mixed {
@@ -32,7 +32,7 @@ export function dailyChartData(days: Day[], c: ChartColors, t: T, lang: Lang): M
       {
         type: 'bar' as const,
         label: t('chart.daily.usage'),
-        data: days.map((d) => d.consumption),
+        data: days.map((d) => finiteOrNull(d.consumption)),
         yAxisID: 'kwh',
         backgroundColor: c.usage,
         borderRadius: 4,
@@ -60,14 +60,51 @@ export function hourlyChartData(h: Summary['hourly'], c: ChartColors, t: T): Mix
       {
         type: 'bar' as const,
         label: t('chart.hourly.yours'),
-        data: h.consumption,
+        data: h.consumption.map(finiteOrNull),
         yAxisID: 'share',
         backgroundColor: c.usage,
         borderRadius: 3,
         order: 2,
       },
-      { ...line(t('chart.hourly.average'), h.profile, c.line1, 'share'), order: 1 },
-      { ...line(t('chart.hourly.price'), h.meanPrice, c.line3, 'price'), order: 1 },
+      { ...line(t('chart.hourly.average'), h.profile.map(finiteOrNull), c.line1, 'share'), order: 1 },
+      { ...line(t('chart.hourly.price'), h.meanPrice.map(finiteOrNull), c.line3, 'price'), borderDash: [2, 3], order: 1 },
     ],
   }
+}
+
+const average = (values: (number | null)[]): number | null => {
+  const ok = values.filter((v): v is number => v !== null)
+  return ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : null
+}
+
+/** Index of the largest finite value, or null when there is none. */
+const peakIndex = (values: (number | null)[]): number | null => {
+  let best: number | null = null
+  values.forEach((v, i) => {
+    if (v !== null && Number.isFinite(v) && (best === null || v > (values[best] as number))) best = i
+  })
+  return best
+}
+
+const hh = (i: number) => String(i).padStart(2, '0')
+
+/** One-sentence text alternative for the daily chart (screen readers). */
+export function dailySummary(days: Day[], t: T, lang: Lang): string {
+  const yours = average(days.map((d) => finiteOrNull(d.actualKwhPrice)))
+  const monthly = average(days.map((d) => (d.consumption > 0 ? finiteOrNull(d.potentialCost / d.consumption) : null)))
+  if (yours === null || monthly === null) return t('chart.daily.summaryNoPrice', { days: days.length })
+  return t('chart.daily.summary', {
+    days: days.length,
+    yours: formatPrice(yours, lang),
+    monthly: formatPrice(monthly, lang),
+  })
+}
+
+/** One-sentence text alternative for the hourly chart (screen readers). */
+export function hourlySummary(h: Summary['hourly'], t: T): string {
+  const mine = peakIndex(h.consumption.map(finiteOrNull))
+  const avg = peakIndex(h.profile.map(finiteOrNull))
+  if (mine === null) return ''
+  if (avg === null) return t('chart.hourly.summaryNoProfile', { hour: hh(mine) })
+  return t('chart.hourly.summary', { hour: hh(mine), avgHour: hh(avg) })
 }

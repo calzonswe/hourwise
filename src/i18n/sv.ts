@@ -48,6 +48,10 @@ export const sv: { [K in keyof typeof en]: string } = {
   'chart.hourly.price': 'Medelpris (kr/kWh)',
   'chart.hourly.explain':
     'Staplarna visar när du använder el under ett genomsnittligt dygn. Linjen visar snitthushållet i ditt område. Att använda mindre än snittet när priset är högt, och mer när det är lågt, är det som sparar pengar med timmätning.',
+  'chart.daily.summary': '{days} dagar. Ditt snittpris {yours}, snitt med månadsmedelpris {monthly}.',
+  'chart.daily.summaryNoPrice': '{days} dagar.',
+  'chart.hourly.summary': 'Du använder mest el runt kl. {hour}; snitthushållet har sin topp runt kl. {avgHour}.',
+  'chart.hourly.summaryNoProfile': 'Du använder mest el runt kl. {hour}.',
   'explain.toggle': 'Vad betyder det här?',
   'state.loading': 'Hämtar din data…',
   'state.empty': 'Ingen förbrukning registrerad för perioden än.',

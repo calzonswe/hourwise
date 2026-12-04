@@ -1,21 +1,23 @@
-import { BarElement, CategoryScale, Chart as ChartJS, Legend, LineElement, LinearScale, PointElement, Tooltip } from 'chart.js'
+import { useId } from 'react'
 import { Chart } from 'react-chartjs-2'
+import './chartSetup'
 import type { Summary } from '../calc/summary'
 import { useI18n } from '../i18n'
 import { formatNumber } from '../i18n/format'
-import { hourlyChartData } from './chartData'
+import { hourlyChartData, hourlySummary } from './chartData'
 import { prefersReducedMotion, useChartColors } from './chartColors'
-
-ChartJS.register(BarElement, CategoryScale, Legend, LineElement, LinearScale, PointElement, Tooltip)
 
 export function HourlyChart({ hourly }: { hourly: Summary['hourly'] }) {
   const { t, lang } = useI18n()
   const c = useChartColors()
+  const summaryId = useId()
   return (
+    <>
     <Chart
       type="bar"
       aria-label={t('chart.hourly.title')}
       role="img"
+      aria-describedby={summaryId}
       data={hourlyChartData(hourly, c, t)}
       options={{
         responsive: true,
@@ -38,5 +40,7 @@ export function HourlyChart({ hourly }: { hourly: Summary['hourly'] }) {
         },
       }}
     />
+    <p className="sr-only" id={summaryId}>{hourlySummary(hourly, t)}</p>
+    </>
   )
 }
