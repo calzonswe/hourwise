@@ -1,0 +1,306 @@
+{
+  "days": [
+    {
+      "startTime": "2026-09-30T22:00:00.000Z",
+      "endTime": "2026-10-01T21:00:00.000Z",
+      "consumption": 13.774,
+      "actualKwhPrice": 0.6745099462755917,
+      "potentialCost": 11.068863630817997,
+      "totalCost": 9.2907,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-01T22:00:00.000Z",
+      "endTime": "2026-10-02T21:00:00.000Z",
+      "consumption": 14.514,
+      "actualKwhPrice": 0.752425244591429,
+      "potentialCost": 11.663531779998,
+      "totalCost": 10.9207,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-02T22:00:00.000Z",
+      "endTime": "2026-10-03T21:00:00.000Z",
+      "consumption": 12.460000000000003,
+      "actualKwhPrice": 0.9144783306581058,
+      "potentialCost": 10.012925863220003,
+      "totalCost": 11.394400000000001,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-03T22:00:00.000Z",
+      "endTime": "2026-10-04T21:00:00.000Z",
+      "consumption": 13.015,
+      "actualKwhPrice": 0.7554744525547444,
+      "potentialCost": 10.458926975105001,
+      "totalCost": 9.8325,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-04T22:00:00.000Z",
+      "endTime": "2026-10-05T21:00:00.000Z",
+      "consumption": 14.349000000000002,
+      "actualKwhPrice": 0.6679698933723603,
+      "potentialCost": 11.530936854843002,
+      "totalCost": 9.5847,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-05T22:00:00.000Z",
+      "endTime": "2026-10-06T21:00:00.000Z",
+      "consumption": 13.802999999999999,
+      "actualKwhPrice": 0.8245598782873288,
+      "potentialCost": 11.092168193420997,
+      "totalCost": 11.3814,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-06T22:00:00.000Z",
+      "endTime": "2026-10-07T21:00:00.000Z",
+      "consumption": 12.229999999999997,
+      "actualKwhPrice": 0.8947914963205236,
+      "potentialCost": 9.828096573609997,
+      "totalCost": 10.9433,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-07T22:00:00.000Z",
+      "endTime": "2026-10-08T21:00:00.000Z",
+      "consumption": 13.795,
+      "actualKwhPrice": 0.6889887640449438,
+      "potentialCost": 11.085739348565001,
+      "totalCost": 9.5046,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-08T22:00:00.000Z",
+      "endTime": "2026-10-09T21:00:00.000Z",
+      "consumption": 14.617999999999999,
+      "actualKwhPrice": 0.697975099192776,
+      "potentialCost": 11.747106763125997,
+      "totalCost": 10.203,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-09T22:00:00.000Z",
+      "endTime": "2026-10-10T21:00:00.000Z",
+      "consumption": 13.024,
+      "actualKwhPrice": 0.886970208845209,
+      "potentialCost": 10.466159425567998,
+      "totalCost": 11.551900000000002,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-10T22:00:00.000Z",
+      "endTime": "2026-10-11T21:00:00.000Z",
+      "consumption": 12.457,
+      "actualKwhPrice": 0.8307939311230632,
+      "potentialCost": 10.010515046399002,
+      "totalCost": 10.3492,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-12T22:00:00.000Z",
+      "endTime": "2026-10-13T21:00:00.000Z",
+      "consumption": 14.366999999999999,
+      "actualKwhPrice": 0.7572701329435514,
+      "potentialCost": 11.545401755769,
+      "totalCost": 10.879700000000001,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-13T22:00:00.000Z",
+      "endTime": "2026-10-14T21:00:00.000Z",
+      "consumption": 12.436,
+      "actualKwhPrice": 0.9147073013830813,
+      "potentialCost": 9.993639328652002,
+      "totalCost": 11.3753,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-14T22:00:00.000Z",
+      "endTime": "2026-10-15T21:00:00.000Z",
+      "consumption": 13.059999999999997,
+      "actualKwhPrice": 0.7508116385911181,
+      "potentialCost": 10.495089227419996,
+      "totalCost": 9.8056,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-15T22:00:00.000Z",
+      "endTime": "2026-10-16T21:00:00.000Z",
+      "consumption": 14.922999999999996,
+      "actualKwhPrice": 0.6596193794813378,
+      "potentialCost": 11.992206473260998,
+      "totalCost": 9.8435,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-16T22:00:00.000Z",
+      "endTime": "2026-10-17T21:00:00.000Z",
+      "consumption": 13.599000000000002,
+      "actualKwhPrice": 0.82907566732848,
+      "potentialCost": 10.928232649593001,
+      "totalCost": 11.274600000000001,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-17T22:00:00.000Z",
+      "endTime": "2026-10-18T21:00:00.000Z",
+      "consumption": 12.232000000000001,
+      "actualKwhPrice": 0.8918492478744277,
+      "potentialCost": 9.829703784823998,
+      "totalCost": 10.9091,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-18T22:00:00.000Z",
+      "endTime": "2026-10-19T21:00:00.000Z",
+      "consumption": 13.844,
+      "actualKwhPrice": 0.6860156024270443,
+      "potentialCost": 11.125116023307996,
+      "totalCost": 9.497200000000001,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-19T22:00:00.000Z",
+      "endTime": "2026-10-20T21:00:00.000Z",
+      "consumption": 14.896999999999998,
+      "actualKwhPrice": 0.6979458951466737,
+      "potentialCost": 11.971312727478999,
+      "totalCost": 10.397299999999998,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-20T22:00:00.000Z",
+      "endTime": "2026-10-21T21:00:00.000Z",
+      "consumption": 12.588,
+      "actualKwhPrice": 0.8880282809024468,
+      "potentialCost": 10.115787380916,
+      "totalCost": 11.1785,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-21T22:00:00.000Z",
+      "endTime": "2026-10-22T21:00:00.000Z",
+      "consumption": 12.483999999999998,
+      "actualKwhPrice": 0.8260893944248637,
+      "potentialCost": 10.032212397788,
+      "totalCost": 10.312899999999997,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-22T22:00:00.000Z",
+      "endTime": "2026-10-23T21:00:00.000Z",
+      "consumption": 14.546000000000001,
+      "actualKwhPrice": 0.654516705623539,
+      "potentialCost": 11.689247159421999,
+      "totalCost": 9.5206,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-23T22:00:00.000Z",
+      "endTime": "2026-10-24T21:00:00.000Z",
+      "consumption": 14.441,
+      "actualKwhPrice": 0.7609168340142648,
+      "potentialCost": 11.604868570686998,
+      "totalCost": 10.988399999999999,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-24T22:00:00.000Z",
+      "endTime": "2026-10-25T22:00:00.000Z",
+      "consumption": 11.915000000000001,
+      "actualKwhPrice": 0.8983046579941251,
+      "potentialCost": 9.38995700722439,
+      "totalCost": 10.7033,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-25T23:00:00.000Z",
+      "endTime": "2026-10-26T22:00:00.000Z",
+      "consumption": 13.550999999999998,
+      "actualKwhPrice": 0.7272599808132241,
+      "potentialCost": 10.889659580456996,
+      "totalCost": 9.855099999999998,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-26T23:00:00.000Z",
+      "endTime": "2026-10-27T22:00:00.000Z",
+      "consumption": 14.959999999999997,
+      "actualKwhPrice": 0.6601671122994652,
+      "potentialCost": 12.02193988072,
+      "totalCost": 9.876099999999997,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-27T23:00:00.000Z",
+      "endTime": "2026-10-28T22:00:00.000Z",
+      "consumption": 13.258000000000001,
+      "actualKwhPrice": 0.8558304419972845,
+      "potentialCost": 10.654203137606,
+      "totalCost": 11.346599999999999,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-28T23:00:00.000Z",
+      "endTime": "2026-10-29T22:00:00.000Z",
+      "consumption": 11.647000000000002,
+      "actualKwhPrice": 0.8667897312612689,
+      "potentialCost": 9.359594504729001,
+      "totalCost": 10.095500000000001,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-29T23:00:00.000Z",
+      "endTime": "2026-10-30T22:00:00.000Z",
+      "consumption": 14.312999999999999,
+      "actualKwhPrice": 0.6677705582337735,
+      "potentialCost": 11.735641310759997,
+      "totalCost": 9.5578,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    },
+    {
+      "startTime": "2026-10-30T23:00:00.000Z",
+      "endTime": "2026-10-31T22:00:00.000Z",
+      "consumption": 14.652999999999997,
+      "actualKwhPrice": 0.7096021292568077,
+      "potentialCost": null,
+      "totalCost": 10.3978,
+      "pricePeak": 1.24,
+      "priceTrough": 0.12
+    }
+  ],
+  "weightedAverage": 0.8039624987734688,
+  "totalConsumption": 405.7529999999999
+}
