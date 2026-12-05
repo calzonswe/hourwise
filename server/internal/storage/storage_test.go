@@ -258,3 +258,46 @@ func TestSetAsideMonth(t *testing.T) {
 		t.Fatalf("bad id: %v", err)
 	}
 }
+
+func hasWarning(hook *test.Hook, substr string) bool {
+	for _, e := range hook.AllEntries() {
+		if e.Level <= logrus.WarnLevel && strings.Contains(e.Message, substr) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestStatsLogsSkippedFiles(t *testing.T) {
+	s, dir, hook := open(t)
+	s.WriteMonth(month("h1", "2026-11"))
+	if err := os.Symlink(filepath.Join(dir, "nowhere"), filepath.Join(dir, "homes", "h1", "2026-10.json")); err != nil {
+		t.Fatal(err)
+	}
+	st, err := s.Stats()
+	if err != nil || st.Months != 1 {
+		t.Fatalf("%+v %v", st, err)
+	}
+	if !hasWarning(hook, "2026-10.json") {
+		t.Fatal("skipped file not logged")
+	}
+}
+
+func TestLeftoverTmpRemovalFailureIsLogged(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("permissions are not enforced for root")
+	}
+	dir := t.TempDir()
+	home := filepath.Join(dir, "homes", "h1")
+	os.MkdirAll(home, 0o700)
+	os.WriteFile(filepath.Join(home, "2026-11.json.tmp"), []byte("x"), 0o600)
+	os.Chmod(home, 0o500)
+	t.Cleanup(func() { os.Chmod(home, 0o700) })
+	log, hook := test.NewNullLogger()
+	if _, err := Open(dir, log); err != nil {
+		t.Fatal(err)
+	}
+	if !hasWarning(hook, "could not remove") {
+		t.Fatal("failed removal not logged")
+	}
+}

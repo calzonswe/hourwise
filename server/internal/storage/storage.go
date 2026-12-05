@@ -60,13 +60,21 @@ func Open(dir string, log logrus.FieldLogger) (*Store, error) {
 		return nil, fmt.Errorf("cannot create %s: %w", dir, err)
 	}
 	// Leftovers from a power cut mid-write.
-	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && strings.HasSuffix(p, ".tmp") {
+	if err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			log.Warnf("cannot check %s for unfinished files: %v", p, err)
+			return nil
+		}
+		if !d.IsDir() && strings.HasSuffix(p, ".tmp") {
 			log.Warnf("removing unfinished file %s", p)
-			os.Remove(p)
+			if err := os.Remove(p); err != nil {
+				log.Warnf("could not remove unfinished file %s: %v", p, err)
+			}
 		}
 		return nil
-	})
+	}); err != nil {
+		log.Warnf("cannot look for unfinished files in %s: %v", dir, err)
+	}
 	return &Store{dir: dir, log: log}, nil
 }
 
@@ -100,7 +108,7 @@ func (s *Store) SaveSettings(st Settings) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return writeAtomic(filepath.Join(s.dir, "settings.json"), b)
+	return s.writeAtomic(filepath.Join(s.dir, "settings.json"), b)
 }
 
 func (s *Store) ReadMonth(home, ym string) (Month, bool) {
@@ -193,12 +201,18 @@ func (s *Store) WriteMonth(m Month) error {
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return err
 	}
-	return writeAtomic(p, b)
+	return s.writeAtomic(p, b)
 }
 
 // writeAtomic writes to p.tmp, flushes it, renames it over p and flushes the
 // folder, so a reader sees either the old or the new file.
-func writeAtomic(p string, b []byte) error {
+func (s *Store) removeTmp(tmp string) {
+	if err := os.Remove(tmp); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		s.log.Warnf("could not remove unfinished file %s (it is removed at the next start): %v", tmp, err)
+	}
+}
+
+func (s *Store) writeAtomic(p string, b []byte) error {
 	tmp := p + ".tmp"
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
@@ -206,26 +220,33 @@ func writeAtomic(p string, b []byte) error {
 	}
 	if _, err := f.Write(b); err != nil {
 		f.Close()
-		os.Remove(tmp)
+		s.removeTmp(tmp)
 		return err
 	}
 	if err := f.Sync(); err != nil {
 		f.Close()
-		os.Remove(tmp)
+		s.removeTmp(tmp)
 		return err
 	}
 	if err := f.Close(); err != nil {
-		os.Remove(tmp)
+		s.removeTmp(tmp)
 		return err
 	}
 	if err := os.Rename(tmp, p); err != nil {
-		os.Remove(tmp)
+		s.removeTmp(tmp)
 		return err
 	}
-	if d, err := os.Open(filepath.Dir(p)); err == nil {
-		d.Sync()
-		d.Close()
+	// The file itself is safe now; a failed folder flush only means the
+	// rename might not survive a power cut, so it is a warning.
+	d, err := os.Open(filepath.Dir(p))
+	if err != nil {
+		s.log.Warnf("cannot open folder of %s to flush it: %v", p, err)
+		return nil
 	}
+	if err := d.Sync(); err != nil {
+		s.log.Warnf("cannot flush folder of %s: %v", p, err)
+	}
+	d.Close()
 	return nil
 }
 
@@ -259,6 +280,7 @@ func (s *Store) Stats() (Stats, error) {
 	for _, f := range files {
 		info, err := os.Stat(f)
 		if err != nil {
+			s.log.Warnf("statistics skip %s: %v", f, err)
 			continue
 		}
 		ym := strings.TrimSuffix(filepath.Base(f), ".json")

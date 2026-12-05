@@ -692,6 +692,7 @@ func (h *handlers) combineSaved(home tibber.Home, p period.Period, reason string
 	out.Source = source{Kind: "saved", SavedAt: &oldest, Reason: reason}
 	b, err := json.Marshal(out)
 	if err != nil {
+		h.d.Log.Errorf("cannot build saved %s %s: %v", home.ID, p.Label, err)
 		return nil, false
 	}
 	return b, true
