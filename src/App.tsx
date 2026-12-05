@@ -6,6 +6,7 @@ import { AboutPanel } from './components/AboutPanel'
 import { ChartCard } from './components/ChartCard'
 import { DailyChart } from './components/DailyChart'
 import { HourlyChart } from './components/HourlyChart'
+import { SettingsPanel } from './components/SettingsPanel'
 import { SetupScreen } from './components/SetupScreen'
 import { Sidebar } from './components/Sidebar'
 import { EmptyView, ErrorView, LoadingView } from './components/StateViews'
@@ -28,6 +29,8 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
   const [homes, setHomes] = useState<Loadable<ApiHome[]>>({ state: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [aboutOpen, setAboutOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const sheetOpen = aboutOpen || settingsOpen
 
   useEffect(() => {
     let cancelled = false
@@ -76,6 +79,8 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
 
   const openAbout = useCallback(() => setAboutOpen(true), [])
   const closeAbout = useCallback(() => setAboutOpen(false), [])
+  const openSettings = useCallback(() => setSettingsOpen(true), [])
+  const closeSettings = useCallback(() => setSettingsOpen(false), [])
 
   const version = status.state === 'ready' ? status.value.version : ''
   const maxMonth = stockholmMonth(now())
@@ -127,7 +132,7 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
 
   return (
     <div className="app">
-      {/* While the About panel is open, the page behind it cannot take focus. */}
+      {/* While a side sheet is open, the page behind it cannot take focus. */}
       <TopBar
         homes={homeList}
         homeId={homeId}
@@ -135,13 +140,15 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
         maxMonth={maxMonth}
         onViewChange={setView}
         onOpenAbout={openAbout}
-        inert={aboutOpen}
+        onOpenSettings={openSettings}
+        inert={sheetOpen}
       />
       <p className="sr-only" role="status">{announcement}</p>
-      <main className="app-main" inert={aboutOpen}>
+      <main className="app-main" inert={sheetOpen}>
         {content}
       </main>
       <AboutPanel open={aboutOpen} version={version} onClose={closeAbout} />
+      <SettingsPanel open={settingsOpen} onClose={closeSettings} />
     </div>
   )
 }

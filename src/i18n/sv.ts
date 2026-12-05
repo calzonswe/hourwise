@@ -99,6 +99,7 @@ export const sv: { [K in keyof typeof en]: string } = {
   'storage.deleteYes': 'Radera',
   'storage.cancel': 'Avbryt',
   'storage.password': 'Lösenord för inställningar',
+  'storage.passwordOk': 'OK',
   'storage.wrongPassword': 'Fel lösenord.',
   'storage.savedNote': 'Sparad data från {when} – {service} gick inte att nå.',
   'storage.savedNoteRate': 'Sparad data från {when} – Tibber bad oss sakta ner.',

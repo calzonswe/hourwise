@@ -97,6 +97,7 @@ export const en = {
   'storage.deleteYes': 'Delete',
   'storage.cancel': 'Cancel',
   'storage.password': 'Settings password',
+  'storage.passwordOk': 'OK',
   'storage.wrongPassword': 'Wrong password.',
   'storage.savedNote': 'Saved data from {when} – {service} couldn\'t be reached.',
   'storage.savedNoteRate': 'Saved data from {when} – Tibber asked us to slow down.',

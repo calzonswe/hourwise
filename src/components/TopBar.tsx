@@ -16,6 +16,7 @@ export function TopBar(props: {
   maxMonth: string
   onViewChange: (v: ViewState) => void
   onOpenAbout: () => void
+  onOpenSettings: () => void
   inert?: boolean
 }) {
   const { t } = useI18n()
@@ -84,6 +85,12 @@ export function TopBar(props: {
               onViewChange({ ...view, period })
             }} />
           <LanguageSwitch />
+          <button type="button" className="button" onClick={() => {
+              setMenuOpen(false)
+              props.onOpenSettings()
+            }}>
+            {t('settings.open')}
+          </button>
           <button type="button" className="button" onClick={() => {
               setMenuOpen(false)
               props.onOpenAbout()

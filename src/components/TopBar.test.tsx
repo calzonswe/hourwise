@@ -37,6 +37,7 @@ test('top bar switches period and language, hides home picker for one home', asy
       maxMonth="2026-12"
       onViewChange={onViewChange}
       onOpenAbout={() => {}}
+      onOpenSettings={() => {}}
     />
   )
   expect(screen.queryByLabelText('Home')).not.toBeInTheDocument()
@@ -59,6 +60,7 @@ test('home picker appears with several homes', async () => {
       maxMonth="2026-12"
       onViewChange={onViewChange}
       onOpenAbout={() => {}}
+      onOpenSettings={() => {}}
     />
   )
   await userEvent.selectOptions(screen.getByLabelText('Home'), 'h2')
@@ -74,6 +76,7 @@ const phoneBar = (onViewChange = vi.fn()) =>
       maxMonth="2026-12"
       onViewChange={onViewChange}
       onOpenAbout={() => {}}
+      onOpenSettings={() => {}}
     />
   )
 
@@ -128,6 +131,7 @@ test('top bar header carries the inert attribute when inert', () => {
     maxMonth: '2026-12',
     onViewChange: () => {},
     onOpenAbout: () => {},
+    onOpenSettings: () => {},
   }
   const { container, rerender } = wrap(<TopBar {...props} />)
   expect(container.querySelector('header')).not.toHaveAttribute('inert')
@@ -164,4 +168,21 @@ test('About panel links to the source repository', () => {
   )
   const link = screen.getByRole('link', { name: /github\.com\/calzonswe\/off-peak/ })
   expect(link).toHaveAttribute('href', 'https://github.com/calzonswe/off-peak')
+})
+
+test('settings button opens the settings panel', async () => {
+  const onOpenSettings = vi.fn()
+  wrap(
+    <TopBar
+      homes={[{ id: 'h1', address: 'A', priceArea: 'SE3', gridArea: 'X' }]}
+      homeId="h1"
+      view={{ home: 'h1', period: { kind: 'month', month: '2026-11' } }}
+      maxMonth="2026-12"
+      onViewChange={() => {}}
+      onOpenAbout={() => {}}
+      onOpenSettings={onOpenSettings}
+    />
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Settings' }))
+  expect(onOpenSettings).toHaveBeenCalledTimes(1)
 })

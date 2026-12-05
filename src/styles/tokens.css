@@ -14,6 +14,8 @@
   --positive-bg: #e6f4ea;
   --caution: #845400;
   --caution-bg: #fdf1dc;
+  --danger: #c4261d;
+  --on-danger: #ffffff;
   --bar-bg: rgba(245, 245, 247, 0.72);
   --scrim: rgba(0, 0, 0, 0.32);
   --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.12);
@@ -43,6 +45,8 @@
     --positive-bg: #0f2d1a;
     --caution: #ffb84d;
     --caution-bg: #33240a;
+    --danger: #ff6961;
+    --on-danger: #1c1c1e;
     --bar-bg: rgba(0, 0, 0, 0.62);
     --scrim: rgba(0, 0, 0, 0.5);
     --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.5);
