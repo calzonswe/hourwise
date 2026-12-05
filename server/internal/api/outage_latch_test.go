@@ -128,14 +128,15 @@ func TestOutageSuccessClearsLatch(t *testing.T) {
 	}
 }
 
-// Token problems and rate limits are answers from Tibber, not an outage:
+// Token problems and rate limits are not an outage:
 // every request still asks Tibber and gets the same error code.
 func TestTibberLatchIgnoresTokenAndRateLimit(t *testing.T) {
 	for _, tc := range []struct {
 		err  error
 		code int
-	}{{tibber.ErrUnauthorized, 401}, {tibber.ErrRateLimited, 503}} {
+	}{{tibber.ErrUnauthorized, 401}, {tibber.ErrNoToken, 503}, {tibber.ErrRateLimited, 503}} {
 		ft, _, d, _ := setupClock(t)
+		d, _ = withStore(t, d, true) // the latch only works with storage on
 		r := NewRouter(d)
 		ft.homesErr = tc.err
 		for i := 1; i <= 2; i++ {
@@ -149,16 +150,31 @@ func TestTibberLatchIgnoresTokenAndRateLimit(t *testing.T) {
 	}
 }
 
-// A cancelled request (the browser went away) is not an outage.
+// A cancelled request (the browser went away) is not an outage, whether it
+// shows as context.Canceled or as some other error after our own request
+// ended. Each case runs on a fresh server so each rule is tested on its own.
 func TestTibberLatchIgnoresCancel(t *testing.T) {
-	_, _, d, _ := setupClock(t)
-	h := New(d).h
-	ctx, cancel := context.WithCancel(context.Background())
+	done, cancel := context.WithCancel(context.Background())
 	cancel()
-	h.noteTibber(ctx, context.Canceled)
-	h.noteTibber(context.Background(), context.Canceled)
-	if h.tibberDown.active(d.Now()) {
-		t.Fatal("latched on cancel")
+	for name, tc := range map[string]struct {
+		ctx context.Context
+		err error
+	}{
+		"canceled error":       {context.Background(), context.Canceled},
+		"own request finished": {done, errors.New("read tcp: use of closed connection")},
+	} {
+		_, fe, d, _ := setupClock(t)
+		d, _ = withStore(t, d, true) // the latch only works with storage on
+		h := New(d).h
+		h.noteTibber(tc.ctx, tc.err)
+		if h.tibberDown.active(d.Now()) {
+			t.Fatalf("%s: tibber latched", name)
+		}
+		fe.err = tc.err
+		h.esettProfile(tc.ctx, "SE3", "STH", d.Now().Add(-time.Hour), d.Now())
+		if h.esettDown.active(d.Now()) {
+			t.Fatalf("%s: esett latched", name)
+		}
 	}
 }
 
@@ -186,10 +202,12 @@ func TestEsettLatchSkipsCalls(t *testing.T) {
 	}
 }
 
-// "Nothing published" and rate limits are answers, not an outage.
+// "Nothing published", an unknown area and rate limits are answers, not an
+// outage.
 func TestEsettLatchIgnoresAnswers(t *testing.T) {
-	for _, e := range []error{esett.ErrNotPublished, esett.ErrRateLimited} {
+	for _, e := range []error{esett.ErrNotPublished, esett.ErrUnknownArea, esett.ErrRateLimited} {
 		_, fe, d, _ := completeSetup(t)
+		d, _ = withStore(t, d, true) // the latch only works with storage on
 		fe.err = e
 		r := NewRouter(d)
 		get(t, r, "/api/period?home=h1&month=2026-11")
