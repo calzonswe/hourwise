@@ -230,7 +230,7 @@ func (c *Client) query(ctx context.Context, q string, vars map[string]any, out a
 	for attempt := 0; ; attempt++ {
 		status, body, err := c.post(ctx, payload)
 		if err != nil {
-			return fmt.Errorf("tibber request failed: %w", err)
+			return err
 		}
 		switch {
 		case status == http.StatusTooManyRequests && attempt == 0:

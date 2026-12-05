@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { LanguageProvider } from '../i18n'
 import { TopBar } from './TopBar'
 import { MonthNav } from './MonthNav'
+import { AboutPanel } from './AboutPanel'
 
 const wrap = (ui: ReactNode) => render(<LanguageProvider initial="en">{ui}</LanguageProvider>)
 
@@ -138,16 +139,19 @@ test('top bar header carries the inert attribute when inert', () => {
   expect(container.querySelector('header')).toHaveAttribute('inert')
 })
 
-test('month keys are ignored while a modal dialog is open', () => {
+test('month keys work while About is closed and are ignored while it is open', () => {
   const onChange = vi.fn()
-  wrap(<MonthNav month="2026-11" maxMonth="2026-12" onChange={onChange} />)
-  const modal = document.createElement('div')
-  modal.setAttribute('aria-modal', 'true')
-  document.body.appendChild(modal)
-  fireEvent.keyDown(window, { key: 'ArrowLeft' })
-  expect(onChange).not.toHaveBeenCalled()
-  modal.setAttribute('inert', '')
+  const ui = (open: boolean) => (
+    <LanguageProvider initial="en">
+      <MonthNav month="2026-11" maxMonth="2026-12" onChange={onChange} />
+      <AboutPanel open={open} version="v" onClose={() => {}} />
+    </LanguageProvider>
+  )
+  const { rerender } = render(ui(false))
   fireEvent.keyDown(window, { key: 'ArrowLeft' })
   expect(onChange).toHaveBeenCalledWith('2026-10')
-  modal.remove()
+  onChange.mockClear()
+  rerender(ui(true))
+  fireEvent.keyDown(window, { key: 'ArrowLeft' })
+  expect(onChange).not.toHaveBeenCalled()
 })
