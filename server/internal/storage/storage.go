@@ -1,0 +1,248 @@
+// Package storage keeps the household's data on disk: one JSON file per home
+// and month, written so that a power cut never leaves a half-written file.
+package storage
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/sirupsen/logrus"
+)
+
+const formatVersion = 1
+
+var (
+	homeRe     = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
+	monthRe    = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])$`)
+	ErrBadHome = errors.New("invalid home id or month")
+)
+
+func ValidHomeID(id string) bool { return homeRe.MatchString(id) }
+
+type Settings struct {
+	Version         int               `json:"version"`
+	Enabled         bool              `json:"enabled"`
+	FirstEmptyMonth map[string]string `json:"firstEmptyMonth,omitempty"`
+}
+
+type Month struct {
+	Version   int             `json:"version"`
+	Home      string          `json:"home"`
+	Month     string          `json:"month"`
+	FetchedAt time.Time       `json:"fetchedAt"`
+	Settled   bool            `json:"settled"`
+	Response  json.RawMessage `json:"response"`
+}
+
+type Stats struct {
+	Months      int
+	First, Last string
+	Bytes       int64
+}
+
+type Store struct {
+	dir string
+	log logrus.FieldLogger
+	mu  sync.Mutex // one writer at a time; reads of other files are fine
+}
+
+func Open(dir string, log logrus.FieldLogger) (*Store, error) {
+	if err := os.MkdirAll(filepath.Join(dir, "homes"), 0o700); err != nil {
+		return nil, fmt.Errorf("cannot create %s: %w", dir, err)
+	}
+	// Leftovers from a power cut mid-write.
+	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(p, ".tmp") {
+			log.Warnf("removing unfinished file %s", p)
+			os.Remove(p)
+		}
+		return nil
+	})
+	return &Store{dir: dir, log: log}, nil
+}
+
+func (s *Store) monthPath(home, ym string) (string, error) {
+	if !ValidHomeID(home) || !monthRe.MatchString(ym) {
+		return "", ErrBadHome
+	}
+	return filepath.Join(s.dir, "homes", home, ym+".json"), nil
+}
+
+func (s *Store) Settings() (Settings, error) {
+	b, err := os.ReadFile(filepath.Join(s.dir, "settings.json"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return Settings{Version: formatVersion}, nil
+	}
+	if err != nil {
+		return Settings{}, err
+	}
+	var st Settings
+	if err := json.Unmarshal(b, &st); err != nil {
+		return Settings{}, fmt.Errorf("settings.json is unreadable: %w", err)
+	}
+	return st, nil
+}
+
+func (s *Store) SaveSettings(st Settings) error {
+	st.Version = formatVersion
+	b, err := json.MarshalIndent(st, "", "  ")
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return writeAtomic(filepath.Join(s.dir, "settings.json"), b)
+}
+
+func (s *Store) ReadMonth(home, ym string) (Month, bool) {
+	p, err := s.monthPath(home, ym)
+	if err != nil {
+		return Month{}, false
+	}
+	b, err := os.ReadFile(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Month{}, false
+	}
+	if err != nil {
+		s.log.Warnf("cannot read %s: %v", p, err)
+		return Month{}, false
+	}
+	var m Month
+	if err := json.Unmarshal(b, &m); err != nil || m.Home != home || m.Month != ym {
+		s.setAside(p)
+		return Month{}, false
+	}
+	if m.Version != formatVersion {
+		s.log.Warnf("%s has unknown format version %d; it will be downloaded again", p, m.Version)
+		return Month{}, false
+	}
+	return m, true
+}
+
+func (s *Store) setAside(p string) {
+	s.log.Warnf("%s is unreadable; renamed to .corrupt and will be downloaded again", p)
+	os.Rename(p, p+".corrupt")
+}
+
+func (s *Store) WriteMonth(m Month) error {
+	p, err := s.monthPath(m.Home, m.Month)
+	if err != nil {
+		return err
+	}
+	m.Version = formatVersion
+	b, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		return err
+	}
+	return writeAtomic(p, b)
+}
+
+// writeAtomic writes to p.tmp, flushes it, renames it over p and flushes the
+// folder, so a reader sees either the old or the new file.
+func writeAtomic(p string, b []byte) error {
+	tmp := p + ".tmp"
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(b); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, p); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if d, err := os.Open(filepath.Dir(p)); err == nil {
+		d.Sync()
+		d.Close()
+	}
+	return nil
+}
+
+func (s *Store) monthFiles() ([]string, error) {
+	return filepath.Glob(filepath.Join(s.dir, "homes", "*", "*.json"))
+}
+
+func (s *Store) DeleteMonths() (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	files, err := s.monthFiles()
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, f := range files {
+		if err := os.Remove(f); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}
+
+func (s *Store) Stats() (Stats, error) {
+	files, err := s.monthFiles()
+	if err != nil {
+		return Stats{}, err
+	}
+	var st Stats
+	for _, f := range files {
+		info, err := os.Stat(f)
+		if err != nil {
+			continue
+		}
+		ym := strings.TrimSuffix(filepath.Base(f), ".json")
+		st.Months++
+		st.Bytes += info.Size()
+		if st.First == "" || ym < st.First {
+			st.First = ym
+		}
+		if ym > st.Last {
+			st.Last = ym
+		}
+	}
+	return st, nil
+}
+
+func (s *Store) SavedMonths(home string) ([]Month, error) {
+	if !ValidHomeID(home) {
+		return nil, ErrBadHome
+	}
+	files, err := filepath.Glob(filepath.Join(s.dir, "homes", home, "*.json"))
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(files)
+	var out []Month
+	for _, f := range files {
+		if m, ok := s.ReadMonth(home, strings.TrimSuffix(filepath.Base(f), ".json")); ok {
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}
