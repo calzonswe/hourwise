@@ -67,6 +67,9 @@ func newRouter(h *handlers) http.Handler {
 	r.GET("/api/status", h.status)
 	r.GET("/api/homes", h.homes)
 	r.GET("/api/period", h.period)
+	r.GET("/api/storage", h.getStorage)
+	r.PUT("/api/storage", h.putStorage)
+	r.DELETE("/api/storage/data", h.deleteStorageData)
 	r.NoRoute(func(c *gin.Context) { serveStatic(c, h.d.StaticDir) })
 	return r
 }

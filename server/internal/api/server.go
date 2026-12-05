@@ -23,7 +23,9 @@ func New(d Deps) *Server {
 		}
 		h.st = st
 	}
-	return &Server{h: h}
+	s := &Server{h: h}
+	h.onEnable = s.Wake
+	return s
 }
 
 // Handler returns the HTTP router.

@@ -29,6 +29,8 @@ type handlers struct {
 	wake  chan struct{} // buffered 1: asks the collector to start a pass now
 	// sleep pauses between months; tests replace it.
 	sleep func(ctx context.Context, d time.Duration) error
+	// onEnable runs after storage is switched on; the Server sets it to Wake.
+	onEnable func()
 }
 
 type statusResponse struct {

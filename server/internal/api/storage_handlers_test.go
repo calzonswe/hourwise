@@ -1,0 +1,138 @@
+package api
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func send(t *testing.T, h http.Handler, method, path, body, password string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if password != "" {
+		req.Header.Set("X-Settings-Password", password)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestStorageStatusAndToggleWithoutPassword(t *testing.T) {
+	passwordDelay = 0
+	_, _, d, _ := completeSetup(t)
+	d, st := withStore(t, d, false)
+	r := NewRouter(d)
+	if body := get(t, r, "/api/storage").Body.String(); !strings.Contains(body, `"enabled":false`) || !strings.Contains(body, `"passwordRequired":false`) || !strings.Contains(body, `"downloading":null`) {
+		t.Fatal(body)
+	}
+	if rec := send(t, r, "PUT", "/api/storage", `{"enabled":true}`, ""); rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body.String())
+	}
+	if s, _ := st.Settings(); !s.Enabled {
+		t.Fatal("not persisted")
+	}
+}
+
+func TestSwitchingOnWakesCollector(t *testing.T) {
+	passwordDelay = 0
+	_, _, d, _ := completeSetup(t)
+	d, _ = withStore(t, d, false)
+	s := New(d)
+	woken := 0
+	s.h.onEnable = func() { woken++ }
+	r := s.Handler()
+	send(t, r, "PUT", "/api/storage", `{"enabled":true}`, "")
+	send(t, r, "PUT", "/api/storage", `{"enabled":false}`, "")
+	if woken != 1 {
+		t.Fatalf("woken %d times, want 1", woken)
+	}
+}
+
+func TestPasswordRequired(t *testing.T) {
+	passwordDelay = 0
+	_, _, d, _ := completeSetup(t)
+	d, _ = withStore(t, d, false)
+	d.SettingsPassword = "s3cret"
+	log, hook := newTestLogger()
+	d.Log = log
+	r := NewRouter(d)
+	for _, pw := range []string{"", "nope-attempt"} {
+		rec := send(t, r, "PUT", "/api/storage", `{"enabled":true}`, pw)
+		if rec.Code != 403 || !strings.Contains(rec.Body.String(), `"wrong_password"`) {
+			t.Fatalf("%q: %d %s", pw, rec.Code, rec.Body.String())
+		}
+	}
+	if rec := send(t, r, "PUT", "/api/storage", `{"enabled":true}`, "s3cret"); rec.Code != 200 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := send(t, r, "DELETE", "/api/storage/data", "", "nope-attempt"); rec.Code != 403 {
+		t.Fatalf("delete without password: %d", rec.Code)
+	}
+	for _, e := range hook.AllEntries() {
+		if strings.Contains(e.Message, "s3cret") || strings.Contains(e.Message, "nope-attempt") {
+			t.Fatalf("password in log: %q", e.Message)
+		}
+	}
+	if !strings.Contains(get(t, r, "/api/storage").Body.String(), `"passwordRequired":true`) {
+		t.Fatal("passwordRequired not reported")
+	}
+}
+
+func TestWrongPasswordIsSlow(t *testing.T) {
+	passwordDelay = 50 * time.Millisecond
+	defer func() { passwordDelay = 0 }()
+	_, _, d, _ := completeSetup(t)
+	d, _ = withStore(t, d, false)
+	d.SettingsPassword = "s3cret"
+	start := time.Now()
+	send(t, NewRouter(d), "PUT", "/api/storage", `{"enabled":true}`, "nope")
+	if time.Since(start) < 50*time.Millisecond {
+		t.Fatal("no delay on wrong password")
+	}
+}
+
+func TestPutNeedsJSON(t *testing.T) {
+	passwordDelay = 0
+	_, _, d, _ := completeSetup(t)
+	d, _ = withStore(t, d, false)
+	req := httptest.NewRequest("PUT", "/api/storage", strings.NewReader(`enabled=true`))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	NewRouter(d).ServeHTTP(rec, req)
+	if rec.Code != 415 {
+		t.Fatalf("%d", rec.Code)
+	}
+}
+
+func TestDeleteSavedData(t *testing.T) {
+	passwordDelay = 0
+	_, _, d, _ := completeSetup(t)
+	d, st := withStore(t, d, true)
+	r := NewRouter(d)
+	get(t, r, novPath)
+	if rec := send(t, r, "DELETE", "/api/storage/data", "", ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"months":0`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body.String())
+	}
+	if s, _ := st.Settings(); !s.Enabled {
+		t.Fatal("delete changed settings")
+	}
+}
+
+func TestStorageUnavailable(t *testing.T) {
+	_, _, d, _ := completeSetup(t)
+	r := NewRouter(d) // no Store
+	if !strings.Contains(get(t, r, "/api/storage").Body.String(), `"available":false`) {
+		t.Fatal("available not false")
+	}
+	if rec := send(t, r, "PUT", "/api/storage", `{"enabled":true}`, ""); rec.Code != 503 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := send(t, r, "DELETE", "/api/storage/data", "", ""); rec.Code != 503 {
+		t.Fatalf("%d", rec.Code)
+	}
+}
