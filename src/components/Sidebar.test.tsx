@@ -1,5 +1,6 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { LanguageProvider } from '../i18n'
 import { Sidebar } from './Sidebar'
 import type { Summary } from '../calc/summary'
@@ -149,4 +150,97 @@ test('no saved-data note when the prop is absent or empty', () => {
     </LanguageProvider>
   )
   expect(screen.queryByText(/Saved data from/)).not.toBeInTheDocument()
+})
+
+// --- Year mode ---
+
+const year = (props: Partial<Parameters<typeof Sidebar>[0]> = {}, lang: 'en' | 'sv' = 'en', s: Summary = base) =>
+  render(
+    <LanguageProvider initial={lang}>
+      <Sidebar summary={s} year="2024" {...props} />
+    </LanguageProvider>
+  )
+
+const costMore = { ...base, verdict: { ...base.verdict, kind: 'cost-more' as const, difference: -52, percent: -6 } }
+const unavailable = {
+  ...base,
+  verdict: { ...base.verdict, kind: 'unavailable' as const, potentialCost: null, difference: null, percent: null, areaAvgPrice: null },
+}
+
+test('year verdict headings in English', () => {
+  const { unmount } = year()
+  expect(screen.getByRole('heading', { name: nb('In 2024 you saved 214 kr') })).toBeInTheDocument()
+  unmount()
+  year({}, 'en', costMore)
+  expect(screen.getByRole('heading', { name: nb('In 2024 hourly metering cost you 52 kr more') })).toBeInTheDocument()
+})
+
+test('year verdict headings in Swedish', () => {
+  const { unmount } = year({}, 'sv')
+  expect(screen.getByRole('heading', { name: nb('Under 2024 sparade du 214 kr') })).toBeInTheDocument()
+  unmount()
+  year({}, 'sv', costMore)
+  expect(screen.getByRole('heading', { name: nb('Under 2024 kostade timmätning dig 52 kr mer') })).toBeInTheDocument()
+})
+
+test('the coverage line replaces the day coverage in year mode', () => {
+  year({ coverage: 'Based on 11 of 12 months' }, 'en', { ...base, daysCovered: 27 })
+  expect(screen.getByText('Based on 11 of 12 months')).toBeInTheDocument()
+  expect(screen.queryByText(/of 30 days/)).not.toBeInTheDocument()
+})
+
+test('the area price label can name its months', () => {
+  year({ areaPriceLabel: 'Area average price (Nov–Dec)' })
+  expect(screen.getByText('Area average price (Nov–Dec)')).toBeInTheDocument()
+  expect(screen.queryByText('Area average price')).not.toBeInTheDocument()
+})
+
+test('failed months are named with a working Try again button', async () => {
+  const onRetry = vi.fn()
+  year({ failed: { text: "March couldn't be loaded", onRetry } })
+  expect(screen.getByText("March couldn't be loaded")).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(onRetry).toHaveBeenCalledTimes(1)
+})
+
+test('no comparison in the year names the first profile month', () => {
+  const { unmount } = year({ year: '2022', firstProfileMonth: '2023-11' }, 'en', unavailable)
+  expect(
+    screen.getByRole('heading', { name: 'No comparison for 2022 – the area profile starts in November 2023' })
+  ).toBeInTheDocument()
+  unmount()
+  year({ year: '2022', firstProfileMonth: '2023-11' }, 'sv', unavailable)
+  expect(
+    screen.getByRole('heading', { name: 'Ingen jämförelse för 2022 – områdesprofilen börjar i november 2023' })
+  ).toBeInTheDocument()
+})
+
+test('no comparison and no profile month at all', () => {
+  year({ year: '2022', firstProfileMonth: null }, 'en', unavailable)
+  expect(screen.getByRole('heading', { name: 'No comparison for 2022 – no area profile is available' })).toBeInTheDocument()
+})
+
+test('year notes come in the agreed order', () => {
+  const { container } = year({
+    coverage: 'COVERAGE',
+    failed: { text: 'FAILED', onRetry: () => {} },
+    corrections: [spike],
+    savedNotes: ['SAVED', 'SAVED'],
+  })
+  const texts = [...container.querySelectorAll('.sidebar-notes > p')].map((p) => p.textContent ?? '')
+  expect(texts[0]).toBe('COVERAGE')
+  expect(texts[1]).toMatch(/^FAILED/)
+  expect(texts[2]).toMatch(/^Corrected:/)
+  expect(texts.slice(3, 5)).toEqual(['SAVED', 'SAVED'])
+  expect(texts[5]).toMatch(/^All amounts include VAT/)
+})
+
+test('year mode lists up to three corrections one by one, more as a count', () => {
+  const c = (start: string) => ({ ...spike, start })
+  const three = [c('2024-01-01T10:00:00Z'), c('2024-02-01T10:00:00Z'), c('2024-03-01T10:00:00Z')]
+  const { unmount } = year({ corrections: three })
+  expect(screen.getAllByText(/^Corrected: eSett's area profile had an obvious error on/)).toHaveLength(3)
+  unmount()
+  year({ corrections: [...three, c('2024-04-01T10:00:00Z')] })
+  expect(screen.getByText(nb("Corrected: eSett's area profile had 4 obvious errors, the first on 1 Jan, 11:00. Each was replaced with the average of the values around it."))).toBeInTheDocument()
 })

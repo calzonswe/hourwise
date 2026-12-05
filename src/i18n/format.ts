@@ -61,3 +61,29 @@ export const formatDateTime = (d: Date, lang: Lang) =>
     minute: '2-digit',
     timeZone: 'Europe/Stockholm',
   }).format(d)
+
+/** "March" (en) / "mars" (sv): the full month name only. */
+export const formatMonthLong = (ym: string, lang: Lang) =>
+  new Intl.DateTimeFormat(locale(lang), { month: 'long', timeZone: 'UTC' }).format(monthDate(ym))
+
+/**
+ * Sorted "YYYY-MM" months as short names: contiguous runs as a range, gaps
+ * as a list ("Jan–Mar, May"). The year is added only when the months span years.
+ */
+export function formatMonthRuns(months: string[], lang: Lang): string {
+  if (months.length === 0) return ''
+  const sameYear = months.every((m) => m.slice(0, 4) === months[0].slice(0, 4))
+  const name = (m: string) => (sameYear ? formatMonthName(m, lang) : formatMonthShort(m, lang))
+  const index = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7))
+  const runs: [string, string][] = []
+  for (const m of months) {
+    const last = runs[runs.length - 1]
+    if (last && index(m) === index(last[1]) + 1) last[1] = m
+    else runs.push([m, m])
+  }
+  return runs.map(([a, b]) => (a === b ? name(a) : `${name(a)}–${name(b)}`)).join(', ')
+}
+
+/** Full month names joined with ", " in the current language ("March, May"). */
+export const formatMonthList = (months: string[], lang: Lang) =>
+  new Intl.ListFormat(locale(lang), { style: 'short', type: 'unit' }).format(months.map((m) => formatMonthLong(m, lang)))

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { formatKr, formatKwh, formatMonth, formatPercent, formatPrice, formatSoFar } from './format'
+import { formatKr, formatKwh, formatMonth, formatMonthList, formatMonthRuns, formatPercent, formatPrice, formatSoFar } from './format'
 
 // Intl uses no-break (U+00A0) and narrow no-break (U+202F) spaces; compare with plain spaces.
 const nbsp = (s: string) => s.replace(/[  ]/g, ' ')
@@ -25,4 +25,23 @@ test('month names', () => {
 test('so-far range', () => {
   expect(nbsp(formatSoFar('2026-12', 4, 'en'))).toBe('1–4 Dec')
   expect(nbsp(formatSoFar('2026-12', 1, 'en'))).toBe('1 Dec')
+})
+
+test('month runs: contiguous months as a range, gaps as a list', () => {
+  expect(formatMonthRuns(['2024-11', '2024-12'], 'en')).toBe('Nov–Dec')
+  expect(formatMonthRuns(['2024-01', '2024-03'], 'en')).toBe('Jan, Mar')
+  expect(formatMonthRuns(['2024-01', '2024-02', '2024-03', '2024-05'], 'en')).toBe('Jan–Mar, May')
+  expect(formatMonthRuns(['2024-06'], 'en')).toBe('Jun')
+  expect(formatMonthRuns(['2024-11', '2024-12'], 'sv')).toBe('nov.–dec.')
+})
+
+test('month runs keep the year when the months span years', () => {
+  expect(nbsp(formatMonthRuns(['2023-12', '2024-01'], 'en'))).toBe('Dec 2023–Jan 2024')
+})
+
+test('month list in words, in the current language', () => {
+  expect(formatMonthList(['2024-03'], 'en')).toBe('March')
+  expect(formatMonthList(['2024-03', '2024-05'], 'en')).toBe('March, May')
+  expect(formatMonthList(['2024-03', '2024-05', '2024-07'], 'en')).toBe('March, May, July')
+  expect(formatMonthList(['2024-03', '2024-05'], 'sv')).toBe('mars, maj')
 })
