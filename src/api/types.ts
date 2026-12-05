@@ -39,6 +39,12 @@ export interface ApiPeriodInfo {
   expectedDays: number
 }
 
+export interface ApiDayPrices {
+  day: string
+  resolution: Resolution
+  prices: ApiPrice[]
+}
+
 export interface ApiPeriod {
   period: ApiPeriodInfo
   resolution: Resolution

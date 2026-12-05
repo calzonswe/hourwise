@@ -1,5 +1,5 @@
 import type { PeriodSelection } from '../state/viewState'
-import { ApiError, type ApiErrorCode, type ApiHome, type ApiPeriod, type ApiStatus, type ApiStorageStatus } from './types'
+import { ApiError, type ApiErrorCode, type ApiDayPrices, type ApiHome, type ApiPeriod, type ApiStatus, type ApiStorageStatus } from './types'
 
 const KNOWN: ApiErrorCode[] = [
   'token_missing',
@@ -56,12 +56,15 @@ export const getStatus = () => getJson<ApiStatus>('/api/status')
 export const getHomes = () => getJson<ApiHome[]>('/api/homes')
 
 export function getPeriod(home: string, sel: PeriodSelection, signal?: AbortSignal): Promise<ApiPeriod> {
-  if (sel.kind === 'year') throw new Error('year is loaded month by month')
+  if (sel.kind !== 'month' && sel.kind !== 'last32') throw new Error(`${sel.kind} is built from months`)
   const q = new URLSearchParams({ home })
   if (sel.kind === 'month') q.set('month', sel.month)
   else q.set('range', 'last32')
   return getJson<ApiPeriod>(`/api/period?${q.toString()}`, signal)
 }
+
+export const getDayPrices = (home: string, day: string, signal?: AbortSignal) =>
+  getJson<ApiDayPrices>(`/api/prices?${new URLSearchParams({ home, day }).toString()}`, signal)
 
 export const getStorage = () => getJson<ApiStorageStatus>('/api/storage')
 export const setStorageEnabled = (enabled: boolean, password?: string) =>

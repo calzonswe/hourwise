@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { deleteSavedData, getPeriod, getStatus, getStorage, setStorageEnabled, toApiError } from './client'
+import { deleteSavedData, getDayPrices, getPeriod, getStatus, getStorage, setStorageEnabled, toApiError } from './client'
 import { ApiError } from './types'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -92,4 +92,10 @@ test('the password is sent percent-encoded, so non-ASCII characters survive', as
 test('a 403 bad_origin keeps its own code', async () => {
   respond(403, { error: 'bad_origin' })
   await expect(deleteSavedData()).rejects.toMatchObject({ code: 'bad_origin' })
+})
+
+test('getDayPrices builds the query string', async () => {
+  respond(200, { day: '2026-12-04', resolution: 'PT15M', prices: [] })
+  await getDayPrices('h1', '2026-12-04')
+  expect(vi.mocked(fetch).mock.calls[0][0]).toBe('/api/prices?home=h1&day=2026-12-04')
 })
