@@ -38,6 +38,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .disclosure-toggle:active {
+    transform: none;
+  }
   .disclosure-panel {
     transition: opacity 150ms ease;
   }

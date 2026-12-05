@@ -91,8 +91,8 @@ p {
   *::after {
     transition-property: opacity, background-color, color !important;
   }
-  .button:active,
-  .icon-button:active,
+  .button:active:not(:disabled),
+  .icon-button:active:not(:disabled),
   .disclosure-toggle:active {
     transform: none;
   }
