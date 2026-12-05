@@ -12,10 +12,9 @@ const hh = (iso: string) => String(stockholmHour(new Date(iso))).padStart(2, '0'
 const hhmm = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))
 
-/** The day's hourly slots (from the hourly prices, else the usage), in time order. */
+/** The day's hourly slots: every hour with a price or with usage, in time order. */
 function hourSlots(day: ApiPeriod): number[] {
-  const src = day.prices.length > 0 ? day.prices : day.consumption
-  return [...new Set(src.map((x) => Date.parse(x.start)))].sort((a, b) => a - b)
+  return [...new Set([...day.prices, ...day.consumption].map((x) => Date.parse(x.start)))].sort((a, b) => a - b)
 }
 
 export function dayChartData(day: ApiPeriod, prices15: ApiPrice[] | null, c: ChartColors, t: T) {

@@ -68,3 +68,25 @@ test('screen-reader summary names the peak hour and the price range', () => {
     'You used the most electricity around 18:00. Prices ranged from 2.00 kr/kWh to 2.00 kr/kWh.'
   )
 })
+
+test('an hour with usage but no hourly price keeps its bar and gets an empty price point', () => {
+  const d = day('2026-12-03')
+  d.prices = d.prices.filter((_, i) => i !== 5)
+  const r = dayChartData(d, null, c, t)
+  expect(r.labels).toHaveLength(24)
+  const bars = r.data.datasets[0]
+  const price = r.data.datasets[r.data.datasets.length - 1]
+  expect(bars.data[5]).toBe(d.consumption[5].kwh)
+  expect(price.data).toHaveLength(24)
+  expect(price.data[5]).toBeNull()
+  expect(price.data[6]).toBe(2)
+})
+
+test('15-minute prices are in time order and line up with their labels', () => {
+  const q = quarter('2026-12-03')
+  const r = dayChartData(day('2026-12-03'), [...q].reverse(), c, t)
+  const price = r.data.datasets[r.data.datasets.length - 1]
+  expect(price.data[0]).toBe(q[0].total)
+  expect(r.labels15?.[72]).toBe('18:00')
+  expect(price.data[72]).toBe(q[72].total)
+})
