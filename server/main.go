@@ -68,7 +68,7 @@ func main() {
 
 	<-ctx.Done()
 	log.Info("shutting down")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second) // Docker waits 10 s before killing
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second) // compose stop_grace_period is 15 s
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.WithError(err).Error("shutdown did not finish cleanly")

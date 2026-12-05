@@ -248,16 +248,17 @@ func (h *handlers) fetchOnce(ctx context.Context, key string, build func() ([]by
 				return nil, ctx.Err()
 			}
 		}
-		// We are the leader. Someone may have finished just before we got here.
+		// We are the leader. release also runs if build panics, so the key
+		// can never stay stuck. Someone may have finished just before we
+		// got here.
+		defer release()
 		if b, ok := h.d.Cache.Get(key); ok {
-			release()
 			return b, nil
 		}
 		b, ttl, err := build()
 		if err == nil {
 			h.d.Cache.Set(key, b, ttl)
 		}
-		release()
 		return b, err
 	}
 }

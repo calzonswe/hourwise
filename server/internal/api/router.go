@@ -51,6 +51,11 @@ func NewRouter(d Deps) http.Handler {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(gin.Recovery())
+	r.Use(func(c *gin.Context) {
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Header("Referrer-Policy", "no-referrer")
+		c.Next()
+	})
 
 	h := &handlers{d: d}
 	r.GET("/healthz", func(c *gin.Context) { c.String(http.StatusOK, "OK") })
@@ -72,9 +77,24 @@ func serveStatic(c *gin.Context, dir string) {
 	rel := filepath.Clean("/" + c.Request.URL.Path)
 	path := filepath.Join(dir, rel)
 	if info, err := os.Stat(path); err == nil && !info.IsDir() {
+		if strings.HasPrefix(rel, "/assets/") {
+			// Built asset names contain a content hash, so they never change.
+			c.Header("Cache-Control", "public, max-age=31536000, immutable")
+		} else if rel == "/index.html" {
+			c.Header("Cache-Control", "no-cache")
+		}
 		serveFile(c, path)
 		return
 	}
+	if strings.HasPrefix(rel, "/assets/") {
+		// A missing asset must not turn into the web page (it would be
+		// cached and parsed as script).
+		c.JSON(http.StatusNotFound, apiError{Error: "not_found"})
+		return
+	}
+	// index.html is what points at the current assets, so it must be
+	// re-checked on every load.
+	c.Header("Cache-Control", "no-cache")
 	serveFile(c, filepath.Join(dir, "index.html"))
 }
 

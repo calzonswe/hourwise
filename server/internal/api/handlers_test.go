@@ -323,3 +323,18 @@ func ginContext(rec *httptest.ResponseRecorder) (*gin.Context, *gin.Engine) {
 	gin.SetMode(gin.ReleaseMode)
 	return gin.CreateTestContext(rec)
 }
+
+func TestFetchOncePanicDoesNotStickKey(t *testing.T) {
+	log, _ := newTestLogger()
+	h := &handlers{d: Deps{Cache: cache.New(10, time.Now), Log: log}}
+	func() {
+		defer func() { recover() }()
+		h.fetchOnce(context.Background(), "k", func() ([]byte, time.Duration, error) { panic("boom") })
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	b, err := h.fetchOnce(ctx, "k", func() ([]byte, time.Duration, error) { return []byte("ok"), time.Minute, nil })
+	if err != nil || string(b) != "ok" {
+		t.Fatalf("second request stuck or failed: %q %v", b, err)
+	}
+}
