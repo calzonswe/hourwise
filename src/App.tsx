@@ -74,7 +74,11 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
 
   // One persistent live region; the sidebar itself is not live, so a period change is announced once.
   const periodLabel =
-    view.period.kind === 'month' ? formatMonth(view.period.month, lang) : t('period.last32')
+    view.period.kind === 'month'
+      ? formatMonth(view.period.month, lang)
+      : view.period.kind === 'year'
+        ? view.period.year
+        : t('period.last32')
   const verdict = summary ? verdictText(summary.verdict, t, lang) : null
   const announcement = verdict ? `${periodLabel}: ${verdict.heading}` : ''
 

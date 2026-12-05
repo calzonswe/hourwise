@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import type { ApiHome } from '../api/types'
-import { shiftMonth, type ViewState } from '../state/viewState'
+import { shiftMonth, yearOfMonth, type ViewState } from '../state/viewState'
 import { HomePicker } from './HomePicker'
 import { Icon } from './Icon'
 import { LanguageSwitch } from './LanguageSwitch'
@@ -43,7 +43,12 @@ export function TopBar(props: {
       document.removeEventListener('mousedown', onDown)
     }
   }, [menuOpen])
-  const lastMonth = view.period.kind === 'month' ? view.period.month : shiftMonth(props.maxMonth, -1)
+  const lastMonth =
+    view.period.kind === 'month'
+      ? view.period.month
+      : view.period.kind === 'year'
+        ? (yearOfMonth(props.maxMonth) === view.period.year ? props.maxMonth : `${view.period.year}-01`)
+        : shiftMonth(props.maxMonth, -1)
 
   return (
     <header className="topbar" ref={headerRef} inert={props.inert}>
@@ -57,6 +62,8 @@ export function TopBar(props: {
               maxMonth={props.maxMonth}
               onChange={(month) => onViewChange({ ...view, period: { kind: 'month', month } })}
             />
+          ) : view.period.kind === 'year' ? (
+            <span className="month-nav-label">{view.period.year}</span>
           ) : (
             <span className="month-nav-label">{t('period.last32')}</span>
           )}

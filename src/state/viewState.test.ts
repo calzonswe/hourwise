@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { defaultPeriod, parseView, serializeView, shiftMonth, stockholmMonth } from './viewState'
+import { defaultPeriod, monthForYear, parseView, serializeView, shiftMonth, stockholmMonth, yearOfMonth } from './viewState'
 
 const now = new Date('2026-12-04T12:00:00Z')
 
@@ -40,4 +40,19 @@ test('useViewState attaches the popstate listener once', async () => {
   rerender()
   expect(add.mock.calls.filter((c) => c[0] === 'popstate')).toHaveLength(1)
   add.mockRestore()
+})
+
+test('year in the URL', () => {
+  const now = new Date('2026-12-05T10:00:00Z')
+  expect(parseView('?year=2024', now).period).toEqual({ kind: 'year', year: '2024' })
+  expect(parseView('?year=2027', now).period).toEqual({ kind: 'month', month: '2026-11' })
+  expect(parseView('?year=24', now).period).toEqual({ kind: 'month', month: '2026-11' })
+  expect(serializeView({ home: 'h', period: { kind: 'year', year: '2024' } })).toBe('?home=h&year=2024')
+})
+
+test('switching between month and year', () => {
+  const now = new Date('2026-12-05T10:00:00Z')
+  expect(monthForYear('2024', now)).toBe('2024-01')
+  expect(monthForYear('2026', now)).toBe('2026-12')
+  expect(yearOfMonth('2024-07')).toBe('2024')
 })

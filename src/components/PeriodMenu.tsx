@@ -13,7 +13,7 @@ export function PeriodMenu(props: {
       <button type="button" aria-pressed={isMonth} onClick={() => !isMonth && props.onChange({ kind: 'month', month: props.lastMonth })}>
         {t('period.month')}
       </button>
-      <button type="button" aria-pressed={!isMonth} onClick={() => isMonth && props.onChange({ kind: 'last32' })}>
+      <button type="button" aria-pressed={props.period.kind === 'last32'} onClick={() => props.period.kind !== 'last32' && props.onChange({ kind: 'last32' })}>
         {t('period.last32')}
       </button>
     </div>

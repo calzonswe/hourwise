@@ -55,6 +55,7 @@ export const getStatus = () => getJson<ApiStatus>('/api/status')
 export const getHomes = () => getJson<ApiHome[]>('/api/homes')
 
 export function getPeriod(home: string, sel: PeriodSelection, signal?: AbortSignal): Promise<ApiPeriod> {
+  if (sel.kind === 'year') throw new Error('year is loaded month by month')
   const q = new URLSearchParams({ home })
   if (sel.kind === 'month') q.set('month', sel.month)
   else q.set('range', 'last32')

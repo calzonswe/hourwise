@@ -36,7 +36,8 @@ export function usePeriodData(
   sel: PeriodSelection,
   fetcher: typeof getPeriod = getPeriod
 ): PeriodState & { retry: () => void } {
-  const key = home ? keyOf(home, sel) : null
+  // A year is loaded month by month elsewhere; this hook stays idle for it.
+  const key = home && sel.kind !== 'year' ? keyOf(home, sel) : null
   const [state, setState] = useState<PeriodState & { key: string | null }>({ key, status: 'idle' })
   const [attempt, setAttempt] = useState(0)
   const fetcherRef = useRef(fetcher)
