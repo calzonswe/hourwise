@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useMemo } from 'react'
 import { Chart } from 'react-chartjs-2'
 import './chartSetup'
 import type { Day } from '../calc/types'
@@ -11,7 +11,8 @@ export function DailyChart({ days }: { days: Day[] }) {
   const { t, lang } = useI18n()
   const c = useChartColors()
   const summaryId = useId()
-  const summary = dailySummary(days, t, lang)
+  const summary = useMemo(() => dailySummary(days, t, lang), [days, t, lang])
+  const data = useMemo(() => dailyChartData(days, c, t, lang), [days, c, t, lang])
   return (
     <>
     <Chart
@@ -19,7 +20,7 @@ export function DailyChart({ days }: { days: Day[] }) {
       aria-label={t('chart.daily.title')}
       role="img"
       aria-describedby={describedBy(summary, summaryId)}
-      data={dailyChartData(days, c, t, lang)}
+      data={data}
       options={{
         responsive: true,
         maintainAspectRatio: false,

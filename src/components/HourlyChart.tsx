@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useMemo } from 'react'
 import { Chart } from 'react-chartjs-2'
 import './chartSetup'
 import type { Summary } from '../calc/summary'
@@ -11,7 +11,8 @@ export function HourlyChart({ hourly }: { hourly: Summary['hourly'] }) {
   const { t, lang } = useI18n()
   const c = useChartColors()
   const summaryId = useId()
-  const summary = hourlySummary(hourly, t)
+  const summary = useMemo(() => hourlySummary(hourly, t), [hourly, t])
+  const data = useMemo(() => hourlyChartData(hourly, c, t), [hourly, c, t])
   return (
     <>
     <Chart
@@ -19,7 +20,7 @@ export function HourlyChart({ hourly }: { hourly: Summary['hourly'] }) {
       aria-label={t('chart.hourly.title')}
       role="img"
       aria-describedby={describedBy(summary, summaryId)}
-      data={hourlyChartData(hourly, c, t)}
+      data={data}
       options={{
         responsive: true,
         maintainAspectRatio: false,
