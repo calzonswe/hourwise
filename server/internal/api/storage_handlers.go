@@ -131,6 +131,7 @@ func (h *handlers) putStorage(c *gin.Context) {
 			h.onEnable()
 		}
 	} else {
+		h.clearOutages() // without saved data, requests must reach Tibber at once
 		h.d.Log.Info("storage switched off")
 	}
 	c.JSON(http.StatusOK, h.storageStatus())

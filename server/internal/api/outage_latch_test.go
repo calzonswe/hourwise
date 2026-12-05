@@ -166,6 +166,7 @@ func TestTibberLatchIgnoresCancel(t *testing.T) {
 // minutes; the profile is treated as an eSett failure.
 func TestEsettLatchSkipsCalls(t *testing.T) {
 	_, fe, d, clk := completeSetup(t)
+	d, _ = withStore(t, d, true)
 	fe.err = errors.New("esett request failed: dial tcp: i/o timeout")
 	r := NewRouter(d)
 	for i, m := range []string{"2026-11", "2026-10"} {
@@ -256,5 +257,54 @@ func TestCollectorSkipsPassWhileLatched(t *testing.T) {
 	}
 	if n := len(hook.AllEntries()); n != 0 {
 		t.Fatalf("%d log lines for a skipped pass: %v", n, hook.LastEntry().Message)
+	}
+}
+
+// With storage off there is no saved data to fall back on, so a failure must
+// not latch: the next request (or "Try again") asks Tibber and eSett at once.
+func TestNoLatchWhenStorageOff(t *testing.T) {
+	ft, fe, d, _ := completeSetup(t)
+	d, _ = withStore(t, d, false)
+	s := New(d)
+	r := s.Handler()
+	ft.homesErr = errors.New("dial failed")
+	for i := 1; i <= 2; i++ {
+		if rec := get(t, r, "/api/homes"); rec.Code != 502 {
+			t.Fatalf("try %d: %d", i, rec.Code)
+		}
+		if ft.homesCalls != i {
+			t.Fatalf("try %d: %d Tibber calls", i, ft.homesCalls)
+		}
+	}
+	ft.homesErr = nil
+	fe.err = errors.New("esett request failed: dial tcp: i/o timeout")
+	get(t, r, "/api/period?home=h1&month=2026-11")
+	get(t, r, "/api/period?home=h1&month=2026-10")
+	if fe.calls != 2 {
+		t.Fatalf("%d esett calls, want 2", fe.calls)
+	}
+	if s.h.tibberDown.active(d.Now()) || s.h.esettDown.active(d.Now()) {
+		t.Fatal("latched with storage off")
+	}
+}
+
+// Switching storage off clears an active latch, so Tibber is asked at once.
+func TestSwitchingStorageOffClearsLatch(t *testing.T) {
+	ft, _, d, _ := completeSetup(t)
+	d, _ = withStore(t, d, true)
+	s := New(d)
+	r := s.Handler()
+	ft.homesErr = errors.New("dial failed")
+	get(t, r, "/api/homes")
+	if !s.h.tibberDown.active(d.Now()) {
+		t.Fatal("not latched with storage on")
+	}
+	if rec := send(t, r, "PUT", "/api/storage", `{"enabled":false}`, ""); rec.Code != 200 {
+		t.Fatalf("switch off %d", rec.Code)
+	}
+	before := ft.homesCalls
+	get(t, r, "/api/homes")
+	if ft.homesCalls != before+1 {
+		t.Fatalf("Tibber not asked after switching storage off: %d -> %d", before, ft.homesCalls)
 	}
 }

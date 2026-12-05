@@ -253,14 +253,13 @@ func TestPeriodIsCached(t *testing.T) {
 }
 
 func TestPeriodErrorsAreNotCached(t *testing.T) {
-	ft, _, d, clk := setupClock(t)
+	ft, _, d := setup(t)
 	r := NewRouter(d)
 	ft.dataErr = errors.New("timeout")
 	if rec := get(t, r, "/api/period?home=h1&month=2026-11"); rec.Code != 502 {
 		t.Fatalf("code %d", rec.Code)
 	}
 	ft.dataErr = nil
-	clk.t = clk.t.Add(outageLatch) // the timeout latched Tibber for 2 minutes
 	if rec := get(t, r, "/api/period?home=h1&month=2026-11"); rec.Code != 200 {
 		t.Fatalf("code %d after recovery", rec.Code)
 	}

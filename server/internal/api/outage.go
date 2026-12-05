@@ -58,9 +58,13 @@ func (o *outage) recovered() bool {
 	return ended
 }
 
+// The latch is only recorded and honoured while storage is on: with storage
+// off there is no saved data to fall back on, so every request (and "Try
+// again") must reach Tibber and eSett at once, as before.
+
 // tibberCall runs one Tibber request through the latch.
 func (h *handlers) tibberCall(ctx context.Context, call func() error) error {
-	if h.tibberDown.active(h.d.Now()) {
+	if h.storageOn() && h.tibberDown.active(h.d.Now()) {
 		return errTibberDown
 	}
 	err := call()
@@ -81,6 +85,7 @@ func (h *handlers) noteTibber(ctx context.Context, err error) {
 		errors.Is(err, tibber.ErrUnauthorized),
 		errors.Is(err, tibber.ErrNoToken),
 		errors.Is(err, tibber.ErrRateLimited):
+	case !h.storageOn():
 	default:
 		if h.tibberDown.failed(h.d.Now()) {
 			h.d.Log.Warnf("tibber unreachable; using saved data for 2 minutes (%v)", err)
@@ -118,7 +123,7 @@ func (h *handlers) tibberPrices(ctx context.Context, homeID string, from time.Ti
 // esettProfile runs one eSett request through the latch. "Nothing published",
 // an unknown area and a rate limit are answers, not outages.
 func (h *handlers) esettProfile(ctx context.Context, priceArea, gridArea string, from, to time.Time) ([]series.Profile, time.Duration, error) {
-	if h.esettDown.active(h.d.Now()) {
+	if h.storageOn() && h.esettDown.active(h.d.Now()) {
 		return nil, 0, errEsettDown
 	}
 	profile, step, err := h.d.Esett.Profile(ctx, priceArea, gridArea, from, to)
@@ -132,10 +137,17 @@ func (h *handlers) esettProfile(ctx context.Context, priceArea, gridArea string,
 		errors.Is(err, esett.ErrNotPublished),
 		errors.Is(err, esett.ErrUnknownArea),
 		errors.Is(err, esett.ErrRateLimited):
+	case !h.storageOn():
 	default:
 		if h.esettDown.failed(h.d.Now()) {
 			h.d.Log.Warnf("esett unreachable; load profiles skipped for 2 minutes (%v)", err)
 		}
 	}
 	return profile, step, err
+}
+
+// clearOutages ends both latches quietly; used when storage is switched off.
+func (h *handlers) clearOutages() {
+	h.tibberDown.recovered()
+	h.esettDown.recovered()
 }
