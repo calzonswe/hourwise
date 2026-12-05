@@ -57,6 +57,7 @@ export const en = {
   'error.tibber': "Couldn't reach Tibber. Try again.",
   'error.server': "Couldn't reach the Off-peak server. Try again.",
   'error.rateLimited': 'Tibber is busy right now. Try again in a minute.',
+  'error.badRequest': "Something in the request wasn't valid. Try again, or reload the page.",
   'error.retry': 'Try again',
   'error.crash': 'Something went wrong. Reload the page.',
   'error.reload': 'Reload',
@@ -65,7 +66,7 @@ export const en = {
   'setup.rejected': 'Your Tibber token was rejected. It may have expired or been revoked.',
   'setup.step1': 'Create a personal access token at developer.tibber.com.',
   'setup.step2': 'Open the .env file next to docker-compose.yml and set TIBBER_TOKEN to your token.',
-  'setup.step3': 'Restart Off-peak with: docker compose up -d',
+  'setup.step3': 'Restart Off-peak with:',
   'setup.step4': 'Reload this page.',
   'setup.note': 'For your security, the token is never entered in the browser.',
 } as const

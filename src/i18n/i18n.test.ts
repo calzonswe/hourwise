@@ -31,3 +31,10 @@ test('language detection: stored choice wins, then browser, then English', () =>
   expect(detectLanguage(null, ['de-DE'])).toBe('en')
   expect(detectLanguage('xx', ['en'])).toBe('en')
 })
+
+test('reviewed Swedish wording', () => {
+  expect(sv['error.rateLimited']).toBe('Tibber är överbelastat just nu. Försök igen om en minut.')
+  expect(sv['setup.rejected']).toBe('Din Tibber-token nekades. Den kan ha gått ut eller återkallats.')
+  expect(sv['chart.daily.monthlyPrice']).toBe('Pris med månadsmedelpris (kr/kWh)')
+  expect(sv['nav.more']).toBe('Fler alternativ')
+})

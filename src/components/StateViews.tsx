@@ -32,7 +32,7 @@ const errorKey: Record<ApiErrorCode, MessageKey> = {
   rate_limited: 'error.rateLimited',
   tibber_unreachable: 'error.tibber',
   server_unreachable: 'error.server',
-  bad_request: 'error.crash',
+  bad_request: 'error.badRequest',
   unknown: 'error.server',
 }
 
