@@ -507,11 +507,16 @@ func (h *handlers) monthResponse(ctx context.Context, home tibber.Home, p period
 	return b, err
 }
 
-// ensureSaved writes a live month to disk when it came from the memory cache
-// (for example viewed while storage was off) and no file exists yet.
+// ensureSaved writes a month to disk when it came from the memory cache and
+// no file exists yet: a live month viewed while storage was off, or a settled
+// month read from disk earlier whose file was removed by "Delete saved data".
 func (h *handlers) ensureSaved(home tibber.Home, p period.Period, b []byte) {
 	var resp periodResponse
-	if json.Unmarshal(b, &resp) != nil || resp.Source.Kind != "live" || !hasConsumption(resp) {
+	if json.Unmarshal(b, &resp) != nil || !hasConsumption(resp) {
+		return
+	}
+	kind := resp.Source.Kind
+	if kind != "live" && kind != "saved-settled" {
 		return
 	}
 	// Any existing file wins: unsettled files are updated only by live builds,
@@ -519,13 +524,25 @@ func (h *handlers) ensureSaved(home tibber.Home, p period.Period, b []byte) {
 	if _, ok := h.d.Store.ReadMonth(home.ID, p.Label); ok {
 		return
 	}
-	// How eSett answered is not known for a cached response: without a
-	// profile it is saved unsettled, so the next pass decides properly.
-	es := esettOK
-	if !resp.ProfileAvailable {
-		es = esettFailed
+	var settled bool
+	if kind == "saved-settled" {
+		// It was settled on disk; store it as stored responses are (live).
+		live, err := withSource(b, source{Kind: "live"})
+		if err != nil {
+			h.d.Log.Errorf("could not re-save %s %s: %v", home.ID, p.Label, err)
+			return
+		}
+		b, settled = live, true
+	} else {
+		// How eSett answered is not known for a cached response: without a
+		// profile it is saved unsettled, so the next pass decides properly.
+		es := esettOK
+		if !resp.ProfileAvailable {
+			es = esettFailed
+		}
+		settled = h.settledOnDisk(p, h.periodTTL(p, resp), es)
 	}
-	m := storage.Month{Home: home.ID, Month: p.Label, FetchedAt: h.d.Now().UTC(), Settled: h.settledOnDisk(p, h.periodTTL(p, resp), es), Response: b}
+	m := storage.Month{Home: home.ID, Month: p.Label, FetchedAt: h.d.Now().UTC(), Settled: settled, Response: b}
 	if err := h.d.Store.WriteMonth(m); err != nil {
 		h.d.Log.Errorf("could not save %s %s: %v", home.ID, p.Label, err)
 		h.recordWriteError(err)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -324,5 +325,59 @@ func TestEsettOutageDoesNotMakeOldMonthFinal(t *testing.T) {
 	oct, _ = s.h.d.Store.ReadMonth("h1", "2026-10")
 	if !oct.Settled || !savedHasProfile(oct) {
 		t.Fatalf("oct settled=%v profile=%v", oct.Settled, savedHasProfile(oct))
+	}
+}
+
+// "Delete saved data" while settled months are in the memory cache (as
+// saved-settled): the next pass writes them back and the pass after that
+// has nothing to download.
+func TestDeleteWhileCachedRecreatesFiles(t *testing.T) {
+	s, ht, _ := collectorSetup(t)
+	s.h.collectPass(context.Background())
+	s.h.d.Cache = newEmptyCache(s.h.d.Now) // restart: settled months now come from disk
+	for _, ym := range []string{"2026-09", "2026-10"} {
+		b, err := s.h.fetchMonth(context.Background(), tibber.Home{ID: "h1"}, ym) // viewed: cached as saved-settled
+		if err != nil || !strings.Contains(string(b), `"saved-settled"`) {
+			t.Fatalf("setup %s: %v", ym, err)
+		}
+	}
+	if _, err := s.h.d.Store.DeleteMonths(); err != nil {
+		t.Fatal(err)
+	}
+	s.h.collectPass(context.Background())
+	oct, ok := s.h.d.Store.ReadMonth("h1", "2026-10")
+	if !ok || !oct.Settled || !strings.Contains(string(oct.Response), `"kind":"live"`) {
+		t.Fatalf("oct not recreated: ok=%v settled=%v", ok, oct.Settled)
+	}
+	ht.fetched = nil
+	var seen []*Progress
+	s.h.sleep = func(ctx context.Context, p time.Duration) error {
+		seen = append(seen, s.h.collectorStatus().Downloading)
+		return nil
+	}
+	s.h.collectPass(context.Background())
+	for _, p := range seen {
+		if p != nil {
+			t.Fatalf("still downloading after files were recreated: %+v", p)
+		}
+	}
+}
+
+// The same through a request: a month viewed after the delete is saved again.
+func TestDeleteThenViewRecreatesFile(t *testing.T) {
+	passwordDelay = 0
+	_, _, d, _ := completeSetup(t)
+	d, st := withStore(t, d, true)
+	r := NewRouter(d)
+	get(t, r, novPath)
+	d.Cache = newEmptyCache(d.Now)
+	r = NewRouter(d)
+	get(t, r, novPath) // cached as saved-settled
+	if rec := send(t, r, "DELETE", "/api/storage/data", "", ""); rec.Code != 200 {
+		t.Fatalf("%d", rec.Code)
+	}
+	get(t, r, novPath)
+	if m, ok := st.ReadMonth("h1", "2026-11"); !ok || !m.Settled {
+		t.Fatalf("not recreated: ok=%v", ok)
 	}
 }
