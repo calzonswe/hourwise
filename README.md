@@ -7,6 +7,17 @@ Works for Swedish Tibber customers (price areas SE1–SE4).
 
 Hourwise started as a fork of [Off-peak](https://github.com/dhogborg/off-peak) by David Högborg, who had the original idea. It has since been largely rebuilt, so it now has its own name.
 
+![Hourwise month view: the verdict "You saved 42 kr" next to day-by-day and hour-of-day charts](docs/screenshots/month.png)
+
+<details>
+<summary>Dark mode (follows your computer's setting)</summary>
+
+![Hourwise month view in dark mode](docs/screenshots/month-dark.png)
+
+</details>
+
+*Screenshots use made-up data.*
+
 ## What you need
 
 - A computer or home server with **Docker** and **docker compose** installed.
@@ -57,6 +68,8 @@ Hourwise started as a fork of [Off-peak](https://github.com/dhogborg/off-peak) b
 ## Year view
 
 Shows a whole calendar year: how much electricity you used, what it cost, and whether hourly metering paid off compared with a monthly-average contract.
+
+![Hourwise year view: "In 2026 you saved 483 kr" with a month-by-month chart of usage and savings](docs/screenshots/year.png)
 
 - **Open it:** press **Year** (**År** in Swedish) next to *Month* and *Last 32 days*.
 - **Change year:** the arrows step one year at a time. The current year shows "so far"; you cannot step into the future, and stepping back stops at the first year without data.
@@ -188,6 +201,8 @@ docker run --rm --env-file .env -v "$PWD/tools/probe":/src -w /src golang:1.25-a
 ```
 
 UI check with fake data (no token needed): `docker compose -f docker-compose.verify.yml up --build`, then open <http://localhost:3001>. Stop it with `docker compose -f docker-compose.verify.yml down`; it has its own project name (`hourwise-verify`) and data volume, so this never stops or removes the real app.
+
+The README screenshots (`docs/screenshots/`) are taken from this fake-data setup, so no real usage is published. Retake them with any browser at 1280 × 900: `?month=2026-11` (light and dark) and `?year=2026`.
 
 The page is available in English and Swedish. It follows your browser language on first visit; use the language switch to change it.
 
