@@ -1,6 +1,6 @@
 # Local data storage — design
 
-- **Status:** Approved in conversation 2026-12-05; awaiting review of this written spec.
+- **Status:** Approved 2026-12-05 (design and written spec).
 - **Used by:** the year view (`docs/specs/2026-12-05-year-view-design.md`). Build order: this storage first, then the year view.
 - **Builds on:** `docs/specs/2026-12-04-modernize-and-redesign-design.md` (server, caching rules, error codes, UI patterns).
 
