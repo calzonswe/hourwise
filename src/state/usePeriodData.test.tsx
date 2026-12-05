@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { clearPeriodMemory, usePeriodData } from './usePeriodData'
+import { clearPeriodMemory, loadPeriod, usePeriodData } from './usePeriodData'
 import { ApiError } from '../api/types'
 import { octoberApiPeriod } from '../test/apiFixture'
 
@@ -135,4 +135,36 @@ test.each([
   await waitFor(() => expect(a2.result.current.status).toBe('ready'))
   expect(fetcher).toHaveBeenCalledTimes(2)
   spy.mockRestore()
+})
+
+// The server never caches a saved fallback so the next request tries Tibber
+// again; the browser must not keep it either.
+const savedSource = { kind: 'saved', savedAt: '2026-12-01T10:00:00Z', reason: 'tibber_unreachable' } as const
+
+test('a saved fallback is fetched again next time (month view)', async () => {
+  const fetcher = vi.fn(async () => octoberApiPeriod({ gaps: [], source: savedSource }))
+  const a = renderHook(() => usePeriodData('s1', sel, fetcher))
+  await waitFor(() => expect(a.result.current.status).toBe('ready'))
+  const b = renderHook(() => usePeriodData('s1', sel, fetcher))
+  await waitFor(() => expect(b.result.current.status).toBe('ready'))
+  expect(fetcher).toHaveBeenCalledTimes(2)
+})
+
+test('a saved fallback is fetched again next time (loadPeriod)', async () => {
+  const fetcher = vi.fn(async () => octoberApiPeriod({ gaps: [], source: savedSource }))
+  await loadPeriod('s2', sel, fetcher)
+  await loadPeriod('s2', sel, fetcher)
+  expect(fetcher).toHaveBeenCalledTimes(2)
+})
+
+test.each([
+  ['live', { kind: 'live' }],
+  ['saved-settled', { kind: 'saved-settled' }],
+])('a %s answer is still kept in memory', async (name, source) => {
+  const fetcher = vi.fn(async () => octoberApiPeriod({ gaps: [], source: source as never }))
+  await loadPeriod(`k-${name}`, sel, fetcher)
+  await loadPeriod(`k-${name}`, sel, fetcher)
+  const h = renderHook(() => usePeriodData(`k-${name}`, sel, fetcher))
+  expect(h.result.current.status).toBe('ready')
+  expect(fetcher).toHaveBeenCalledTimes(1)
 })

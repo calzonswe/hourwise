@@ -16,6 +16,14 @@ const LIVE_TTL_MS = 60 * 60 * 1000
 const memory = new Map<string, { data: ApiPeriod; fetchedAt: number }>()
 export const clearPeriodMemory = () => memory.clear()
 
+// A saved fallback (Tibber or eSett unreachable) is never kept: the server
+// does not cache it either, so the next request tries the live source again
+// and the "Saved data from …" note never outlives the outage.
+function remember(key: string, data: ApiPeriod) {
+  if (data.source?.kind === 'saved') return
+  memory.set(key, { data, fetchedAt: Date.now() })
+}
+
 function recall(key: string): ApiPeriod | undefined {
   const e = memory.get(key)
   if (!e) return undefined
@@ -47,7 +55,7 @@ export async function loadPeriod(
   const hit = recall(key)
   if (hit) return hit
   const data = await fetcher(home, sel, signal)
-  memory.set(key, { data, fetchedAt: Date.now() })
+  remember(key, data)
   return data
 }
 
@@ -77,7 +85,7 @@ export function usePeriodData(
     setState({ key, status: 'loading' })
     fetcherRef.current(home, sel).then(
       (data) => {
-        memory.set(key, { data, fetchedAt: Date.now() })
+        remember(key, data)
         if (!cancelled) setState({ key, status: 'ready', data })
       },
       (e: unknown) => {
