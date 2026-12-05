@@ -36,7 +36,10 @@ type handlers struct {
 	onEnable func()
 
 	homesMu   sync.Mutex    // guards lastHomes
-	lastHomes []tibber.Home // last list Tibber returned; outlives the 5-min cache
+	lastHomes []tibber.Home // last list Tibber returned (or derived from saved folders); outlives the 5-min cache
+
+	tibberDown outage // skips Tibber calls for a while after it was unreachable
+	esettDown  outage // the same for eSett
 }
 
 type statusResponse struct {
@@ -211,11 +214,11 @@ func (h *handlers) buildPeriod(ctx context.Context, home tibber.Home, p period.P
 	res := h.d.Resolution
 	count := p.Hours() * int(time.Hour/res.Step())
 
-	consumption, err := h.d.Tibber.Consumption(ctx, home.ID, p.From, count, res)
+	consumption, err := h.tibberConsumption(ctx, home.ID, p.From, count, res)
 	if err != nil {
 		return periodResponse{}, esettNotAsked, upstreamError{err}
 	}
-	prices, err := h.d.Tibber.Prices(ctx, home.ID, p.From, count, res)
+	prices, err := h.tibberPrices(ctx, home.ID, p.From, count, res)
 	if err != nil {
 		return periodResponse{}, esettNotAsked, upstreamError{err}
 	}
@@ -276,7 +279,7 @@ func (h *handlers) loadProfile(ctx context.Context, home tibber.Home, p period.P
 		h.d.Log.Infof("no complete day to ask eSett about for %s", p.Label)
 		return nil, 0, false, esettNotAsked
 	}
-	profile, step, err := h.d.Esett.Profile(ctx, home.PriceArea, home.GridArea, p.From, end)
+	profile, step, err := h.esettProfile(ctx, home.PriceArea, home.GridArea, p.From, end)
 	if err != nil {
 		h.d.Log.Warnf("esett profile missing for %s %s: %v", home.GridArea, p.Label, err)
 		// An unknown area is a real answer only for an area Tibber gave us;
@@ -363,7 +366,7 @@ func (f *flight) acquire(key string) (<-chan struct{}, func()) {
 // remembers it as the last good list.
 func (h *handlers) liveHomes(ctx context.Context) ([]tibber.Home, error) {
 	b, err := h.fetchOnce(ctx, "homes", func() ([]byte, time.Duration, error) {
-		homes, err := h.d.Tibber.Homes(ctx)
+		homes, err := h.tibberHomes(ctx)
 		if err != nil {
 			return nil, 0, upstreamError{err}
 		}
@@ -412,6 +415,13 @@ func (h *handlers) loadHomes(ctx context.Context) ([]tibber.Home, error) {
 		saved = append(saved, tibber.Home{ID: id})
 	}
 	h.d.Log.Warnf("tibber home list unavailable (%v); using the %d home(s) with saved data", err, len(saved))
+	// Remember them so they are not derived again on every request; a real
+	// list from Tibber replaces them (liveHomes).
+	h.homesMu.Lock()
+	if h.lastHomes == nil {
+		h.lastHomes = saved
+	}
+	h.homesMu.Unlock()
 	return saved, nil
 }
 

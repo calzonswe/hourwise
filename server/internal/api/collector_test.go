@@ -321,6 +321,7 @@ func TestEsettOutageDoesNotMakeOldMonthFinal(t *testing.T) {
 	}
 	fe := s.h.d.Esett.(*fakeEsett)
 	fe.err = nil
+	s.h.esettDown.recovered() // the 2-minute eSett outage latch has run out
 	s.h.d.Cache = newEmptyCache(s.h.d.Now)
 	s.h.collectPass(context.Background())
 	oct, _ = s.h.d.Store.ReadMonth("h1", "2026-10")

@@ -169,6 +169,15 @@ func (h *handlers) collectPass(ctx context.Context) error {
 	if !h.storageOn() {
 		return nil
 	}
+	if now := h.d.Now(); h.tibberDown.active(now) {
+		// Tibber just failed as unreachable: skip quietly (the outage was
+		// already logged) and try again at the next hourly tick.
+		h.colMu.Lock()
+		h.col.Downloading = nil
+		h.col.LastError = &PassError{At: now, Code: "tibber_unreachable", RetryAt: now.Add(collectorInterval)}
+		h.colMu.Unlock()
+		return nil
+	}
 	h.d.Log.Info("storage update started")
 	fetched, skipped := 0, 0
 	err := h.runPass(ctx, &fetched, &skipped)
