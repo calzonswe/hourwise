@@ -10,6 +10,7 @@ server/bin
 # Local secrets (never commit these)
 .env
 .env.*
+*.env
 !.env.example
 secrets
 
