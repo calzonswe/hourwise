@@ -10,9 +10,7 @@ const REASONS = ['tibber_unreachable', 'rate_limited', 'token_rejected', 'intern
 export function storageLines(s: ApiStorageStatus, t: T, lang: Lang, _now: Date): string[] {
   if (!s.available) return [t('storage.unavailable')]
   const lines: string[] = []
-  if (!s.enabled) {
-    if (s.months > 0) lines.push(t('storage.offKept', { count: s.months }))
-  } else if (s.months > 0 && s.firstMonth && s.lastMonth) {
+  if (s.enabled && s.months > 0 && s.firstMonth && s.lastMonth) {
     lines.push(
       t('storage.saved', {
         first: formatMonthShort(s.firstMonth, lang),
@@ -44,6 +42,7 @@ export function storageLines(s: ApiStorageStatus, t: T, lang: Lang, _now: Date):
     )
   }
   if (s.writeError) lines.push(t('storage.writeError'))
+  if (!s.enabled && s.months > 0) lines.push(t('storage.offKept', { count: s.months }))
   return lines
 }
 

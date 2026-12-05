@@ -59,7 +59,6 @@ export function getPeriod(home: string, sel: PeriodSelection, signal?: AbortSign
   return getJson<ApiPeriod>(`/api/period?${q.toString()}`, signal)
 }
 
-
 export const getStorage = () => getJson<ApiStorageStatus>('/api/storage')
 export const setStorageEnabled = (enabled: boolean, password?: string) =>
   sendJson<ApiStorageStatus>('PUT', '/api/storage', { enabled }, password)

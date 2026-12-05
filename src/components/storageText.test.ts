@@ -44,3 +44,26 @@ test('saved-data note only for fallbacks', () => {
     'Sparad data från 2 dec. 14:05 – eSett gick inte att nå.'
   )
 })
+
+test('full enabled case keeps the spec order', () => {
+  const s: ApiStorageStatus = {
+    ...base,
+    downloading: { done: 23, total: 65 },
+    lastError: { at: '2026-12-05T05:12:00Z', code: 'rate_limited', retryAt: '2026-12-05T06:12:00Z' },
+    writeError: 'write_failed',
+  }
+  expect(storageLines(s, t('en'), 'en', new Date()).map(nb)).toEqual([
+    'Saved: Aug 2021 – Dec 2026 (65 months, 6.1 MB)',
+    'Downloading history: 23 of 65 months…',
+    'Last update: 5 Dec, 06:12',
+    'Last attempt failed at 5 Dec, 06:12: Tibber asked us to slow down. Trying again at 5 Dec, 07:12.',
+    'Saving is not possible: the server cannot write its data folder. The app still works, without saving.',
+  ])
+})
+
+test('off with a write error puts the kept-months line last', () => {
+  expect(storageLines({ ...base, enabled: false, writeError: 'write_failed' }, t('en'), 'en', new Date()).map(nb)).toEqual([
+    'Saving is not possible: the server cannot write its data folder. The app still works, without saving.',
+    'Storage is off. 65 saved months are kept.',
+  ])
+})
