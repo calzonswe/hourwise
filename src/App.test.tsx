@@ -6,17 +6,21 @@ import { LanguageProvider } from './i18n'
 import { en } from './i18n/en'
 import { clearPeriodMemory } from './state/usePeriodData'
 import { octoberApiPeriod } from './test/apiFixture'
+import { makeMonth } from './test/rangeFixture'
+import { clearDayPriceMemory } from './state/useDayPrices'
 
 vi.mock('react-chartjs-2', () => ({ Chart: () => <div data-testid="chart" /> }))
 
 const now = () => new Date('2026-11-15T12:00:00Z')
 
-function mockApi(routes: Record<string, [number, unknown]>) {
+type Route = [number, unknown] | ((url: URL) => [number, unknown])
+function mockApi(routes: Record<string, Route>) {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string) => {
-      const path = url.split('?')[0]
-      const [status, body] = routes[path] ?? [404, { error: 'not_found' }]
+    vi.fn(async (input: string) => {
+      const url = new URL(input, 'http://x')
+      const route = routes[url.pathname]
+      const [status, body] = typeof route === 'function' ? route(url) : route ?? [404, { error: 'not_found' }]
       return new Response(JSON.stringify(body), { status })
     })
   )
@@ -36,6 +40,7 @@ const okRoutes = {
 
 beforeEach(() => {
   clearPeriodMemory()
+  clearDayPriceMemory()
   window.history.replaceState(null, '', '/')
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -314,4 +319,69 @@ test('every month failing shows the failed note with Try again instead of a verd
   expect(screen.getByRole('button', { name: 'Try again' }).querySelector('svg')).not.toBeNull()
   expect(screen.queryByRole('heading', { name: 'By hour of day' })).not.toBeInTheDocument()
   expect(screen.getAllByRole('status').some((el) => /^2024: January, .*couldn't be loaded$/.test(el.textContent ?? ''))).toBe(true)
+})
+
+// --- Day and Week pages ---
+
+const novDays = Array.from({ length: 14 }, (_, i) => `2026-11-${String(i + 1).padStart(2, '0')}`)
+const novMonth = makeMonth('2026-11', novDays, { price: 2, paidPerKwh: 1.8 })
+
+test('Day: yesterday with a savings figure, one chart and 15-minute prices', async () => {
+  window.history.replaceState(null, '', '/?day=2026-11-14')
+  mockApi({ ...okRoutes, '/api/period': [200, novMonth], '/api/prices': [200, { day: '2026-11-14', resolution: 'PT15M', prices: [] }] })
+  renderApp()
+  // 24 kWh × (2 − 1.8) = 4.8 kr
+  expect(await screen.findByRole('heading', { name: 'You saved 4.8 kr' })).toBeInTheDocument()
+  expect(screen.getByText('Saturday 14 November 2026')).toBeInTheDocument()
+  expect(screen.getByText('Monthly contract price (November)')).toBeInTheDocument()
+  expect(screen.getAllByTestId('chart')).toHaveLength(1)
+  expect(screen.queryByText(en['chart.day.priceFallback'])).not.toBeInTheDocument()
+})
+
+test('Day: 15-minute prices failing shows the hourly fallback note', async () => {
+  window.history.replaceState(null, '', '/?day=2026-11-14')
+  mockApi({ ...okRoutes, '/api/period': [200, novMonth], '/api/prices': [502, { error: 'tibber_unreachable' }] })
+  renderApp()
+  expect(await screen.findByText(en['chart.day.priceFallback'])).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'You saved 4.8 kr' })).toBeInTheDocument()
+})
+
+test('Day: a day without usage shows the empty view', async () => {
+  window.history.replaceState(null, '', '/?day=2026-11-14')
+  mockApi({ ...okRoutes, '/api/period': [200, makeMonth('2026-11', ['2026-11-01'], { price: 2, paidPerKwh: 1.8 })], '/api/prices': [200, { day: '2026-11-14', resolution: 'PT15M', prices: [] }] })
+  renderApp()
+  expect(await screen.findByText(en['state.emptyDay'])).toBeInTheDocument()
+})
+
+test('Week: October only, one day with data on the clock-change day', async () => {
+  window.history.replaceState(null, '', '/?week=2026-W43') // Mon 19 Oct – Sun 25 Oct
+  const oct = makeMonth('2026-10', ['2026-10-25'], { price: 1, paidPerKwh: 1.2 })
+  mockApi({ ...okRoutes, '/api/period': [200, oct] })
+  renderApp()
+  // 25 Oct has 25 hours: 25 kWh × (1 − 1.2) = −5.0 kr
+  expect(await screen.findByRole('heading', { name: 'Hourly metering cost you 5.0 kr more' })).toBeInTheDocument()
+  expect(screen.getByText('Monthly contract price (October)')).toBeInTheDocument()
+  expect(screen.getAllByTestId('chart')).toHaveLength(2)
+  expect(screen.getByText('Based on 1 of 7 days')).toBeInTheDocument()
+})
+
+test('Week: spanning two months uses each month’s contract price', async () => {
+  window.history.replaceState(null, '', '/?week=2026-W44') // Mon 26 Oct – Sun 1 Nov
+  const oct = makeMonth('2026-10', ['2026-10-31'], { price: 1, paidPerKwh: 1.1 })
+  mockApi({
+    ...okRoutes,
+    '/api/period': (url) => (url.searchParams.get('month') === '2026-10' ? [200, oct] : [200, novMonth]),
+  })
+  renderApp()
+  // 31 Oct: 24 × (1 − 1.1) = −2.4; 1 Nov: 24 × (2 − 1.8) = 4.8 → saved 2.4 kr
+  expect(await screen.findByRole('heading', { name: 'You saved 2.4 kr' })).toBeInTheDocument()
+  expect(screen.getByText('Monthly contract price (October, November)')).toBeInTheDocument()
+  expect(screen.getByText('Based on 2 of 7 days')).toBeInTheDocument()
+})
+
+test('Week: the current week reads "so far"', async () => {
+  window.history.replaceState(null, '', '/?week=2026-W46') // Mon 9 Nov – Sun 15 Nov; today is 15 Nov
+  mockApi({ ...okRoutes, '/api/period': [200, novMonth] })
+  renderApp()
+  expect(await screen.findByText('Week 46 so far (9 Nov – 14 Nov)')).toBeInTheDocument()
 })

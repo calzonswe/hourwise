@@ -3,7 +3,9 @@ import type { RangeState } from '../state/useRangeData'
 import { useI18n } from '../i18n'
 import { formatMonthList } from '../i18n/format'
 import { ChartCard } from './ChartCard'
+import { DailyChart } from './DailyChart'
 import { DayChart } from './DayChart'
+import { HourlyChart } from './HourlyChart'
 import { Sidebar } from './Sidebar'
 import { EmptyView, ErrorView, LoadingView } from './StateViews'
 import { savedNote } from './storageText'
@@ -30,15 +32,34 @@ export function RangeContent(props: { kind: 'day' | 'week'; state: RangeState; d
     />
   )
 
+  if (props.kind === 'day') {
+    return (
+      <div className="layout">
+        {sidebar}
+        <div className="layout-main">
+          <ChartCard
+            title={t('chart.day.title')}
+            explain={t('chart.day.explain')}
+            footnote={props.dayPrices.status === 'error' ? t('chart.day.priceFallback') : undefined}>
+            <DayChart day={s.data} prices15={props.dayPrices.status === 'ready' ? props.dayPrices.prices : null} />
+          </ChartCard>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="layout">
       {sidebar}
       <div className="layout-main">
         <ChartCard
-          title={t('chart.day.title')}
-          explain={t('chart.day.explain')}
-          footnote={props.dayPrices.status === 'error' ? t('chart.day.priceFallback') : undefined}>
-          <DayChart day={s.data} prices15={props.dayPrices.status === 'ready' ? props.dayPrices.prices : null} />
+          title={t('chart.daily.title')}
+          explain={t('chart.daily.explain')}
+          note={s.verdict.kind === 'unavailable' ? t('chart.daily.needsArea') : undefined}>
+          <DailyChart days={s.aggregation.days} />
+        </ChartCard>
+        <ChartCard title={t('chart.hourly.title')} explain={t('chart.hourly.explain')}>
+          <HourlyChart hourly={s.hourly} />
         </ChartCard>
       </div>
     </div>
