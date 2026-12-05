@@ -23,6 +23,12 @@ type handlers struct {
 
 	stMu sync.Mutex // guards st
 	st   storage.Settings
+
+	colMu sync.Mutex // guards col
+	col   CollectorStatus
+	wake  chan struct{} // buffered 1: asks the collector to start a pass now
+	// sleep pauses between months; tests replace it.
+	sleep func(ctx context.Context, d time.Duration) error
 }
 
 type statusResponse struct {
@@ -408,14 +414,28 @@ func (h *handlers) monthResponse(ctx context.Context, home tibber.Home, p period
 			if err := h.d.Store.WriteMonth(storage.Month{Home: home.ID, Month: p.Label, FetchedAt: h.d.Now().UTC(), Settled: ttl == 0, Response: b}); err != nil {
 				h.d.Log.Errorf("could not save %s %s: %v", home.ID, p.Label, err)
 				h.recordWriteError(err)
+			} else {
+				h.clearWriteError()
 			}
 		}
 		return b, ttl, nil
 	})
 }
 
-// recordWriteError is filled in by the storage status work (Task 5).
-func (h *handlers) recordWriteError(err error) {}
+// recordWriteError marks the storage status so the UI can show that saving
+// to disk is failing. The detail is in the log, not in the status.
+func (h *handlers) recordWriteError(err error) {
+	h.colMu.Lock()
+	h.col.WriteError = "write_failed"
+	h.colMu.Unlock()
+}
+
+// clearWriteError is called after a successful save.
+func (h *handlers) clearWriteError() {
+	h.colMu.Lock()
+	h.col.WriteError = ""
+	h.colMu.Unlock()
+}
 
 // withSource returns a saved response with only its source replaced.
 func withSource(raw json.RawMessage, s source) ([]byte, error) {

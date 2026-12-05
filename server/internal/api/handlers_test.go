@@ -358,3 +358,5 @@ func TestNegativeTTLIsNotCached(t *testing.T) {
 		t.Fatalf("built %d times, want 2", calls)
 	}
 }
+
+func newEmptyCache(now func() time.Time) *cache.Cache { return cache.New(200, now) }

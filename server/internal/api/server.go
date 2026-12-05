@@ -15,7 +15,7 @@ type Server struct {
 // New builds a Server. Storage settings are read once here; if they cannot
 // be read, storage stays off.
 func New(d Deps) *Server {
-	h := &handlers{d: d}
+	h := &handlers{d: d, wake: make(chan struct{}, 1), sleep: realSleep}
 	if d.Store != nil {
 		st, err := d.Store.Settings()
 		if err != nil {
