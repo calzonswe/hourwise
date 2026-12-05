@@ -1,31 +1,21 @@
-VERSION=g$(shell git describe --always)
-PROJECT?=off-peak-224318
+VERSION ?= $(shell git describe --always --dirty)
 
-default: build
+.PHONY: test up down logs restart
+test:
+	yarn test
+	yarn test:utc
+	$(MAKE) -C server vet test
 
-.PHONY: setup
-setup:
-	yarn install
+up:
+	VERSION=$(VERSION) docker compose up -d --build
 
-.PHONY: run
-run: 
-	yarn run start
+down:
+	docker compose down
 
-.PHONY: build
-build: clean
-	yarn run build
-	make -C server release
-	docker build --platform linux/amd64 -t eu.gcr.io/$(PROJECT)/off-peak:latest .
+logs:
+	docker compose logs -f --tail=200
 
-.PHONY: release
-release: build
-	docker tag eu.gcr.io/$(PROJECT)/off-peak:latest eu.gcr.io/$(PROJECT)/off-peak:$(VERSION)
-	docker push eu.gcr.io/$(PROJECT)/off-peak:$(VERSION)
-
-.PHONY: clean
-clean:
-	rm -rf build
-
-.PHONY: deploy
-deploy: release
-	make -C k8s upgrade TO=$(VERSION)
+# "docker compose restart" keeps the old .env values; "up -d" recreates the
+# container so a changed .env takes effect.
+restart:
+	docker compose up -d

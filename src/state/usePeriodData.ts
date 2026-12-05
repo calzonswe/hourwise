@@ -1,0 +1,85 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { getPeriod, toApiError } from '../api/client'
+import type { ApiError, ApiPeriod } from '../api/types'
+import type { PeriodSelection } from './viewState'
+
+export type PeriodState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'ready'; data: ApiPeriod }
+  | { status: 'error'; error: ApiError }
+
+// Periods already loaded this session, so stepping back and forth is instant.
+// Periods that may still change (partial, with gaps or without a profile)
+// expire after an hour, matching the server's cache.
+const LIVE_TTL_MS = 60 * 60 * 1000
+const memory = new Map<string, { data: ApiPeriod; fetchedAt: number }>()
+export const clearPeriodMemory = () => memory.clear()
+
+function recall(key: string): ApiPeriod | undefined {
+  const e = memory.get(key)
+  if (!e) return undefined
+  const d = e.data
+  const maybeChanging = d.period.partial || d.gaps.length > 0 || !d.profileAvailable
+  if (maybeChanging && Date.now() - e.fetchedAt > LIVE_TTL_MS) {
+    memory.delete(key)
+    return undefined
+  }
+  return e.data
+}
+
+const keyOf = (home: string, sel: PeriodSelection) =>
+  `${home}|${sel.kind === 'month' ? sel.month : 'last32'}`
+
+export function usePeriodData(
+  home: string | null,
+  sel: PeriodSelection,
+  fetcher: typeof getPeriod = getPeriod
+): PeriodState & { retry: () => void } {
+  const key = home ? keyOf(home, sel) : null
+  const [state, setState] = useState<PeriodState & { key: string | null }>({ key, status: 'idle' })
+  const [attempt, setAttempt] = useState(0)
+  const fetcherRef = useRef(fetcher)
+  fetcherRef.current = fetcher
+
+  useEffect(() => {
+    if (!home || !key) {
+      setState((prev) => (prev.status === 'idle' && prev.key === null ? prev : { key: null, status: 'idle' }))
+      return
+    }
+    const hit = recall(key)
+    if (hit) {
+      setState({ key, status: 'ready', data: hit })
+      return
+    }
+    let cancelled = false
+    setState({ key, status: 'loading' })
+    fetcherRef.current(home, sel).then(
+      (data) => {
+        memory.set(key, { data, fetchedAt: Date.now() })
+        if (!cancelled) setState({ key, status: 'ready', data })
+      },
+      (e: unknown) => {
+        if (!cancelled) setState({ key, status: 'error', error: toApiError(e) })
+      }
+    )
+    return () => {
+      cancelled = true
+    }
+    // `sel` is fully described by `key`.
+  }, [key, attempt])
+
+  const retry = useCallback(() => setAttempt((a) => a + 1), [])
+
+  // Never show another period's state: on the first render after `key` changes,
+  // fall back to memory or "loading" until the effect has caught up.
+  let current: PeriodState
+  if (state.key === key) {
+    const { key: _k, ...rest } = state
+    current = rest
+  } else {
+    const hit = key ? recall(key) : undefined
+    current = hit ? { status: 'ready', data: hit } : key ? { status: 'loading' } : { status: 'idle' }
+  }
+  return { ...current, retry }
+}

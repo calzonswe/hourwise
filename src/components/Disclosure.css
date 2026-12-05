@@ -1,0 +1,47 @@
+.disclosure-toggle {
+  font: inherit;
+  font-size: 0.9375rem;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: 0.5rem 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  cursor: pointer;
+  transition: transform 100ms ease-out;
+}
+
+.disclosure-toggle:active {
+  transform: scale(0.97);
+}
+
+.disclosure-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 320ms var(--ease-out),
+    opacity 220ms ease-out;
+}
+
+.disclosure.is-open .disclosure-panel {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.disclosure-inner {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disclosure-toggle:active {
+    transform: none;
+  }
+  .disclosure-panel {
+    transition: opacity 150ms ease;
+  }
+}

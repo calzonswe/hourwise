@@ -1,0 +1,49 @@
+import { useId } from 'react'
+import { useI18n } from '../i18n'
+import { formatKr, formatKwh, formatPrice } from '../i18n/format'
+import type { Summary } from '../calc/summary'
+import { verdictText } from './verdictText'
+import './Sidebar.css'
+
+export function Sidebar({ summary, caption }: { summary: Summary; caption?: string }) {
+  const { t, lang } = useI18n()
+  const headingId = useId()
+  const v = summary.verdict
+  const text = verdictText(v, t, lang)
+  if (!text) return null
+
+  const metrics: [string, string][] = [
+    [t('metrics.used'), formatKwh(v.consumption, lang)],
+    [t('metrics.yourPrice'), v.avgPrice != null ? formatPrice(v.avgPrice, lang) : '–'],
+    [t('metrics.areaPrice'), v.areaAvgPrice != null ? formatPrice(v.areaAvgPrice, lang) : '–'],
+    [t('metrics.totalCost'), formatKr(v.totalCost, lang)],
+  ]
+
+  return (
+    <section className="layout-sidebar" aria-labelledby={headingId}>
+      {caption && <p className="period-caption">{caption}</p>}
+      <div className="sidebar">
+        <div className={`verdict ${text.tone}`}>
+          <h2 className="verdict-heading" id={headingId}>{text.heading}</h2>
+          <p className="verdict-detail">{text.detail}</p>
+        </div>
+
+        <dl className="metrics">
+          {metrics.map(([label, value]) => (
+            <div key={label} className="metric">
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <div className="sidebar-notes">
+          {summary.daysCovered < summary.expectedDays && (
+            <p>{t('metrics.coverage', { covered: summary.daysCovered, expected: summary.expectedDays })}</p>
+          )}
+          <p>{t('metrics.vatNote')}</p>
+        </div>
+      </div>
+    </section>
+  )
+}

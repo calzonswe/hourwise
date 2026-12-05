@@ -1,0 +1,68 @@
+// Every `start`, `from` and `to` below is an RFC 3339 timestamp WITH an offset
+// (e.g. 2026-11-01T00:00:00+01:00 or 2026-10-31T23:00:00Z).
+export type Resolution = 'PT15M' | 'PT1H'
+
+export interface ApiHome {
+  id: string
+  address: string
+  priceArea: string
+  gridArea: string
+}
+
+export interface ApiStatus {
+  tokenConfigured: boolean
+  tokenValid: boolean | null
+  version: string
+}
+
+export interface ApiConsumption {
+  start: string
+  kwh: number | null
+  cost: number | null
+}
+
+export interface ApiPrice {
+  start: string
+  total: number
+}
+
+export interface ApiProfile {
+  start: string
+  value: number
+}
+
+export interface ApiPeriodInfo {
+  from: string
+  to: string
+  label: string
+  partial: boolean
+  expectedDays: number
+}
+
+export interface ApiPeriod {
+  period: ApiPeriodInfo
+  resolution: Resolution
+  consumption: ApiConsumption[]
+  prices: ApiPrice[]
+  profile: ApiProfile[]
+  profileAvailable: boolean
+  gaps: string[]
+}
+
+export type ApiErrorCode =
+  | 'token_missing'
+  | 'token_rejected'
+  | 'rate_limited'
+  | 'tibber_unreachable'
+  | 'server_unreachable'
+  | 'bad_request'
+  | 'unknown'
+
+export class ApiError extends Error {
+  readonly code: ApiErrorCode
+  constructor(code: ApiErrorCode, message?: string) {
+    super(message ?? code)
+    this.name = 'ApiError'
+    this.code = code
+  }
+}

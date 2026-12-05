@@ -1,0 +1,113 @@
+import type { ChartData } from 'chart.js'
+import type { Day } from '../calc/types'
+import type { Summary } from '../calc/summary'
+import type { Lang, MessageKey } from '../i18n'
+import { formatDayLabel, formatPrice } from '../i18n/format'
+import type { ChartColors } from './chartColors'
+
+type T = (key: MessageKey, vars?: Record<string, string | number>) => string
+type Mixed = ChartData<'bar' | 'line', (number | null)[], string>
+
+/** NaN and Infinity become null so Chart.js draws a gap instead of garbage. */
+const finiteOrNull = (v: number | null): number | null => (v !== null && Number.isFinite(v) ? v : null)
+
+const line = (label: string, data: (number | null)[], color: string, yAxisID: string) => ({
+  type: 'line' as const,
+  label,
+  data,
+  yAxisID,
+  borderColor: color,
+  backgroundColor: color,
+  borderWidth: 2,
+  pointRadius: 0,
+  pointHoverRadius: 4,
+  tension: 0.25,
+  spanGaps: false,
+})
+
+export function dailyChartData(days: Day[], c: ChartColors, t: T, lang: Lang): Mixed {
+  return {
+    labels: days.map((d) => formatDayLabel(d.startTime, lang)),
+    datasets: [
+      {
+        type: 'bar' as const,
+        label: t('chart.daily.usage'),
+        data: days.map((d) => finiteOrNull(d.consumption)),
+        yAxisID: 'kwh',
+        backgroundColor: c.usage,
+        borderRadius: 4,
+        order: 2,
+      },
+      { ...line(t('chart.daily.yourPrice'), days.map((d) => finiteOrNull(d.actualKwhPrice)), c.line1, 'price'), order: 1 },
+      {
+        ...line(
+          t('chart.daily.monthlyPrice'),
+          days.map((d) => (d.consumption > 0 ? finiteOrNull(d.potentialCost / d.consumption) : null)),
+          c.line2,
+          'price'
+        ),
+        borderDash: [6, 4],
+        order: 1,
+      },
+    ],
+  }
+}
+
+export function hourlyChartData(h: Summary['hourly'], c: ChartColors, t: T): Mixed {
+  return {
+    labels: Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')),
+    datasets: [
+      {
+        type: 'bar' as const,
+        label: t('chart.hourly.yours'),
+        data: h.consumption.map(finiteOrNull),
+        yAxisID: 'share',
+        backgroundColor: c.usage,
+        borderRadius: 3,
+        order: 2,
+      },
+      { ...line(t('chart.hourly.average'), h.profile.map(finiteOrNull), c.line1, 'share'), order: 1 },
+      { ...line(t('chart.hourly.price'), h.meanPrice.map(finiteOrNull), c.line3, 'price'), borderDash: [2, 3], order: 1 },
+    ],
+  }
+}
+
+const average = (values: (number | null)[]): number | null => {
+  const ok = values.filter((v): v is number => v !== null)
+  return ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : null
+}
+
+/** Index of the largest finite value, or null when there is none. */
+const peakIndex = (values: (number | null)[]): number | null => {
+  let best: number | null = null
+  values.forEach((v, i) => {
+    if (v !== null && Number.isFinite(v) && (best === null || v > (values[best] as number))) best = i
+  })
+  return best
+}
+
+const hh = (i: number) => String(i).padStart(2, '0')
+
+/** One-sentence text alternative for the daily chart (screen readers). */
+export function dailySummary(days: Day[], t: T, lang: Lang): string {
+  const yours = average(days.map((d) => finiteOrNull(d.actualKwhPrice)))
+  const monthly = average(days.map((d) => (d.consumption > 0 ? finiteOrNull(d.potentialCost / d.consumption) : null)))
+  if (yours === null || monthly === null) return t('chart.daily.summaryNoPrice', { days: days.length })
+  return t('chart.daily.summary', {
+    days: days.length,
+    yours: formatPrice(yours, lang),
+    monthly: formatPrice(monthly, lang),
+  })
+}
+
+/** One-sentence text alternative for the hourly chart (screen readers). */
+export function hourlySummary(h: Summary['hourly'], t: T): string {
+  const mine = peakIndex(h.consumption.map(finiteOrNull))
+  const avg = peakIndex(h.profile.map(finiteOrNull))
+  if (mine === null) return ''
+  if (avg === null) return t('chart.hourly.summaryNoProfile', { hour: hh(mine) })
+  return t('chart.hourly.summary', { hour: hh(mine), avgHour: hh(avg) })
+}
+
+/** Value for aria-describedby: the id when there is summary text, otherwise nothing. */
+export const describedBy = (summary: string, id: string): string | undefined => (summary ? id : undefined)

@@ -1,0 +1,88 @@
+# Decisions
+
+Each entry records what was chosen, why, and what was rejected.
+
+## 2026-12-04 — Modernize and redesign
+
+Spec: `docs/specs/2026-12-04-modernize-and-redesign-design.md`
+
+- **Tibber personal access token instead of OAuth login.** The app runs for one
+  household on a home server; OAuth requires developer credentials issued by
+  Tibber. Rejected: OAuth only; both token and OAuth (more code and testing).
+- **Token stays on the server.** The server makes all Tibber calls so the token
+  never reaches the browser. Rejected: browser calling Tibber directly.
+- **Snapshots and Firebase removed.** Single-household use gains little from
+  shareable links, and it removes the only cloud dependency. Rejected: local
+  SQLite snapshots; keeping Firebase.
+- **English and Swedish with a switch.** Rejected: English only; Swedish only.
+- **Verdict-first layout, sidebar on desktop, single column on phone.**
+  Rejected: charts first; dashboard grid; single column everywhere; tabs.
+- **Periods: this month, last month, last 32 days, plus month stepping.**
+  Rejected: fixed three only; free date range.
+- **Fresh frontend keeping the calculation code; Go server updated in place.**
+  The screens are being redesigned anyway, so upgrading old screens first would
+  be wasted work. Rejected: step-by-step in-place upgrade; server-rendered
+  rewrite.
+- **Removed Sentry, Redux, React Router, momentjs, k8s config.** Fewer
+  dependencies; no data leaves the server. Rejected: keeping them.
+- **No animation library; Chart.js kept and upgraded to v4.** Rejected: Motion
+  / Framer Motion; switching chart library.
+- **No persistent data, so no data volume or backup procedure.** Everything can
+  be re-fetched from Tibber; only `.env` needs a backup.
+
+## 2026-12-04 — R1: live API probe deferred
+
+No Tibber token available yet. Defaulting to HOURLY resolution and the expected GraphQL names
+(home(id: ID!), after: String, first: Int, field unitCost). Run tools/probe when a token exists
+and adjust the Tibber client if the results differ.
+
+## 2026-12-04 — Fixed mean price per hour
+
+The old app skipped the first price of each hour of day when computing the "mean price"
+line in the hour-of-day chart. Fixed; the golden file for that line was regenerated.
+The verdict and all other numbers are unchanged (their golden file did not change).
+
+## 2026-12-04 — Server simplifications
+
+- Removed the HSTS/HTTPS-redirect middleware: on a home server, TLS belongs to the reverse proxy.
+- Replaced gin-contrib/static with a 15-line static handler (one dependency fewer, tested against path traversal).
+- Graceful shutdown on SIGTERM so `docker compose stop` finishes in-flight requests.
+
+## 2026-12-04 — Calculation notes
+
+- Periods now start and end at Stockholm midnight (the old app used UTC midnight), so monthly totals for the same month differ slightly from the old app, although the calculation itself is identical for the same data.
+- A tie (hourly cost exactly equal to the monthly-average cost) is shown as "You saved 0 kr"; the old app showed "you paid more".
+
+## 2026-12-04 — Resolution
+
+- Resolution set to HOURLY in server/main.go (R1 not yet probed).
+
+## 2026-12-04 — Period caching rules (server)
+
+- A month is kept "until restart" only when it is complete and settled: it ended at least 72 hours ago (settle window, because Tibber and eSett can still add or correct data for a few days), has no missing days, has an eSett profile, and consumption and profile both have every expected slot. Anything else is cached for 1 hour.
+- Considered and rejected: keeping every past month forever (a month fetched right after it ended could be stored incomplete until the next restart).
+- The eSett request stops at the start of today (Stockholm); it never asks for future data.
+- Identical simultaneous requests share one upstream fetch (small in-house guard, no new dependency).
+- Tibber GraphQL error messages are not logged, only their code, because a server can echo our input (including the token) in the message.
+
+## 2026-12-05 — Base images pinned by tag, not digest
+
+- The Dockerfile uses `node:24-alpine`, `golang:1.25-alpine` and `alpine:3.22` (tags, not digests).
+- Why: for a home server the small drift in base-image patch releases is accepted, and it keeps rebuilds picking up security fixes. What goes into the app itself is frozen by `yarn.lock` and `go.sum`.
+- Rejected: pinning by digest (reproducible, but needs manual bumps to get security fixes and adds upkeep).
+
+## 2026-12-05 — Closing entry: what is still unverified
+
+The app has been tested against fake Tibber and eSett data only (unit tests, the fake stack in `docker-compose.verify.yml`, and a browser check). Not verified:
+
+- Live Tibber and eSett field and type names (`tools/probe` has not been run; no token yet).
+- Whether the live APIs support 15-minute data. The server defaults to hourly resolution.
+- The real-data verdict compared with an invoice: "Total spot cost" for a real month has not been checked against the Tibber app or an invoice.
+
+Next step when a token exists: run the probe, adjust Tasks 11/13 if names differ, then do the live check (Task 24 Step 2).
+
+## 2026-12-05 — vitest 4 and the yarn resolution
+
+- The dev test tool is now vitest 4.1.12; vitest 3 pulled in packages with known advisories (`yarn audit` now reports none). It only affects tests, not the app you run.
+- Yarn 1 (our package manager) cannot install vitest 4 next to our vite 7 on its own, so `package.json` has `"resolutions": {"vitest/vite": "^7"}`, which makes vitest use the same vite as the app. Remove it once the project moves to a newer package manager or vite 8.
+- Rejected: jumping to vite 8 and a new React plugin just to satisfy the installer (a bigger change than a test-tool bump).

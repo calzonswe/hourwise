@@ -1,0 +1,67 @@
+.sidebar {
+  background: var(--surface-sidebar);
+  border-radius: var(--radius-card);
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.verdict-heading {
+  font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+.verdict-detail {
+  margin-top: 0.5rem;
+  color: var(--text-secondary);
+}
+
+.verdict-positive .verdict-heading {
+  color: var(--positive);
+}
+
+.verdict-caution .verdict-heading {
+  color: var(--caution);
+}
+
+.metrics {
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.metric {
+  background: var(--surface);
+  border-radius: calc(var(--radius-card) - 0.25rem);
+  padding: 0.75rem 1rem;
+}
+
+.metric dt {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  letter-spacing: 0.01em;
+}
+
+.metric dd {
+  margin: 0.125rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-notes {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  display: grid;
+  gap: 0.25rem;
+}
+
+@media (max-width: 899px) {
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+}
