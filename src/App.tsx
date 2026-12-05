@@ -12,6 +12,7 @@ import { Icon } from './components/Icon'
 import { MonthlyChart } from './components/MonthlyChart'
 import { SettingsPanel } from './components/SettingsPanel'
 import { SetupScreen } from './components/SetupScreen'
+import { RangeContent } from './components/RangeContent'
 import { Sidebar } from './components/Sidebar'
 import { EmptyView, ErrorView, LoadingView } from './components/StateViews'
 import { TopBar } from './components/TopBar'
@@ -20,7 +21,9 @@ import { weekHeader } from './components/periodLabels'
 import { verdictText } from './components/verdictText'
 import { useI18n, type Lang } from './i18n'
 import { formatDayLabel, formatDayLong, formatMonth, formatMonthList, formatMonthRuns, formatSoFar } from './i18n/format'
+import { useDayPrices } from './state/useDayPrices'
 import { usePeriodData } from './state/usePeriodData'
+import { useRangeData } from './state/useRangeData'
 import { useYearData } from './state/useYearData'
 import { stockholmMonth, stockholmYear, useViewState } from './state/viewState'
 import './App.css'
@@ -69,6 +72,9 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
   const homeList = homes.state === 'ready' ? homes.value : []
   const homeId = homeList.find((h) => h.id === view.home)?.id ?? homeList[0]?.id ?? null
   const period = usePeriodData(homeId, view.period)
+  const rangeKind = view.period.kind === 'day' || view.period.kind === 'week' ? view.period.kind : null
+  const range = useRangeData(homeId, view.period, now)
+  const dayPrices = useDayPrices(homeId, view.period.kind === 'day' ? view.period.day : null)
   const periodData = period.status === 'ready' ? period.data : null
   // Depend on the data object, not the hook result, so the maths runs once per period.
   const summary = useMemo(() => (periodData ? summarize(periodData) : null), [periodData])
@@ -107,7 +113,8 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
     else if (yearEmpty) announcement = `${periodLabel}: ${t('state.empty')}`
     else if (yearFailedText) announcement = `${periodLabel}: ${yearFailedText}`
   } else {
-    const verdict = summary ? verdictText(summary.verdict, t, lang) : null
+    const v = rangeKind ? (range.status === 'ready' ? range.summary.verdict : null) : summary?.verdict ?? null
+    const verdict = v ? verdictText(v, t, lang, undefined, null, !!rangeKind) : null
     announcement = verdict ? `${periodLabel}: ${verdict.heading}` : ''
   }
 
@@ -124,6 +131,7 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
   if (status.state === 'ready' && status.value.tokenValid === false) return <SetupScreen reason="rejected" />
   if (homes.state === 'error' && homes.error.code === 'token_rejected') return <SetupScreen reason="rejected" />
   if (period.status === 'error' && period.error.code === 'token_rejected') return <SetupScreen reason="rejected" />
+  if (rangeKind && range.status === 'error' && range.error.code === 'token_rejected') return <SetupScreen reason="rejected" />
   if (yearSel && yearData.tokenRejected) return <SetupScreen reason="rejected" />
 
   let content
@@ -146,6 +154,8 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
         onOpenMonth={(month) => setView({ ...view, period: { kind: 'month', month } })}
       />
     )
+  else if (rangeKind)
+    content = <RangeContent kind={rangeKind} state={range} dayPrices={dayPrices} onRetry={range.retry} />
   else if (period.status === 'error') content = <ErrorView error={period.error} onRetry={period.retry} />
   else if (!summary) content = <LoadingView />
   else if (summary.verdict.kind === 'empty') content = <EmptyView messageKey="state.empty" />

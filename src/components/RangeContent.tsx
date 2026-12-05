@@ -1,0 +1,46 @@
+import type { DayPricesState } from '../state/useDayPrices'
+import type { RangeState } from '../state/useRangeData'
+import { useI18n } from '../i18n'
+import { formatMonthList } from '../i18n/format'
+import { ChartCard } from './ChartCard'
+import { DayChart } from './DayChart'
+import { Sidebar } from './Sidebar'
+import { EmptyView, ErrorView, LoadingView } from './StateViews'
+import { savedNote } from './storageText'
+
+/** The Day and Week pages: the range's sidebar and its charts. */
+export function RangeContent(props: { kind: 'day' | 'week'; state: RangeState; dayPrices: DayPricesState; onRetry: () => void }) {
+  const { t, lang } = useI18n()
+  const { state } = props
+  if (state.status === 'error') return <ErrorView error={state.error} onRetry={props.onRetry} />
+  if (state.status !== 'ready') return <LoadingView />
+  const s = state.summary
+  if (s.verdict.kind === 'empty') return <EmptyView messageKey={props.kind === 'day' ? 'state.emptyDay' : 'state.emptyWeek'} />
+
+  const note = savedNote(s.data.source, t, lang)
+  const areaPriceLabel =
+    s.contractMonths.length > 0 ? t('metrics.contractPrice', { months: formatMonthList(s.contractMonths, lang) }) : undefined
+  const sidebar = (
+    <Sidebar
+      summary={s}
+      range
+      corrections={s.data.profileCorrections}
+      savedNotes={note ? [note] : []}
+      areaPriceLabel={areaPriceLabel}
+    />
+  )
+
+  return (
+    <div className="layout">
+      {sidebar}
+      <div className="layout-main">
+        <ChartCard
+          title={t('chart.day.title')}
+          explain={t('chart.day.explain')}
+          footnote={props.dayPrices.status === 'error' ? t('chart.day.priceFallback') : undefined}>
+          <DayChart day={s.data} prices15={props.dayPrices.status === 'ready' ? props.dayPrices.prices : null} />
+        </ChartCard>
+      </div>
+    </div>
+  )
+}
