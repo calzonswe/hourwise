@@ -23,8 +23,13 @@ test('setup screen explains how to add the token, without an input', () => {
 test('about panel closes with Escape and the close button', async () => {
   const onClose = vi.fn()
   wrap(<AboutPanel open version="v1.2" onClose={onClose} />)
-  expect(screen.getByRole('dialog', { name: 'About Off-peak' })).toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'About Hourwise' })).toBeInTheDocument()
   expect(screen.getByText('Version v1.2')).toBeInTheDocument()
+  expect(screen.getByText(/Based on Off-peak by David Högborg/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /github\.com\/dhogborg\/off-peak/ })).toHaveAttribute(
+    'href',
+    'https://github.com/dhogborg/off-peak'
+  )
   fireEvent.keyDown(window, { key: 'Escape' })
   await userEvent.click(screen.getByRole('button', { name: 'Close' }))
   expect(onClose).toHaveBeenCalledTimes(2)
@@ -95,10 +100,10 @@ test('bad_request has its own message, not the crash text', () => {
 
 test('setup screen has the app name as h1 and only the command in code', () => {
   wrap(<SetupScreen reason="missing" />)
-  expect(screen.getByRole('heading', { level: 1, name: 'Off-peak' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1, name: 'Hourwise' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { level: 2, name: 'Connect your Tibber account' })).toBeInTheDocument()
   expect(screen.getByText('docker compose up -d').tagName).toBe('CODE')
-  expect(screen.getByText(/Restart Off-peak with:/)).toBeInTheDocument()
+  expect(screen.getByText(/Restart Hourwise with:/)).toBeInTheDocument()
 })
 
 test('chart card with a note shows it instead of the chart and hides the explanation', () => {
@@ -106,4 +111,14 @@ test('chart card with a note shows it instead of the chart and hides the explana
   expect(screen.getByText('Needs the area profile')).toBeInTheDocument()
   expect(screen.queryByText('chart-body')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /explain|How/i })).not.toBeInTheDocument()
+})
+
+test('about panel credits the original project in Swedish too', () => {
+  render(
+    <LanguageProvider initial="sv">
+      <AboutPanel open version="v" onClose={() => {}} />
+    </LanguageProvider>
+  )
+  expect(screen.getByRole('dialog', { name: 'Om Hourwise' })).toBeInTheDocument()
+  expect(screen.getByText(/Bygger på Off-peak av David Högborg/)).toBeInTheDocument()
 })

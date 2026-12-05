@@ -175,8 +175,8 @@ test('About panel links to the source repository', () => {
       <AboutPanel open version="v" onClose={() => {}} />
     </LanguageProvider>
   )
-  const link = screen.getByRole('link', { name: /github\.com\/calzonswe\/off-peak/ })
-  expect(link).toHaveAttribute('href', 'https://github.com/calzonswe/off-peak')
+  const link = screen.getByRole('link', { name: /github\.com\/calzonswe\/hourwise/ })
+  expect(link).toHaveAttribute('href', 'https://github.com/calzonswe/hourwise')
 })
 
 test('settings button opens the settings panel', async () => {

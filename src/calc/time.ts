@@ -1,4 +1,4 @@
-// All calendar logic in Off-peak uses Swedish time, whatever the browser's zone.
+// All calendar logic in Hourwise uses Swedish time, whatever the browser's zone.
 const TZ = 'Europe/Stockholm'
 
 const dateFormat = new Intl.DateTimeFormat('sv-SE', {

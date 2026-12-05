@@ -1,5 +1,5 @@
 export const en = {
-  'app.name': 'Off-peak',
+  'app.name': 'Hourwise',
   'nav.previousMonth': 'Previous month',
   'nav.nextMonth': 'Next month',
   'nav.previousYear': 'Previous year',
@@ -14,14 +14,15 @@ export const en = {
   'home.label': 'Home',
   'language.label': 'Language',
   'about.open': 'About',
-  'about.title': 'About Off-peak',
+  'about.title': 'About Hourwise',
   'about.body1':
-    'Off-peak compares what you paid with hourly metering against what a monthly-average contract would have cost for the same usage.',
+    'Hourwise compares what you paid with hourly metering against what a monthly-average contract would have cost for the same usage.',
   'about.body2':
     'On a monthly-average contract your usage is spread over the month following the average household pattern in your grid area, so you pay for expensive hours even if you avoided them.',
   'about.sources':
     'Your usage and prices come from Tibber. The average household pattern comes from eSett, the Nordic settlement service.',
   'about.license': 'Open source under the AGPL-3.0 license.',
+  'about.credit': 'Based on Off-peak by David Högborg:',
   'about.version': 'Version {version}',
   'about.close': 'Close',
   'verdict.saved': 'You saved {amount}',
@@ -88,7 +89,7 @@ export const en = {
   'state.empty': 'No usage recorded for this period yet.',
   'state.noHomes': 'No homes with a meter were found on your Tibber account.',
   'error.tibber': "Couldn't reach Tibber. Try again.",
-  'error.server': "Couldn't reach the Off-peak server. Try again.",
+  'error.server': "Couldn't reach the Hourwise server. Try again.",
   'error.rateLimited': 'Tibber is busy right now. Try again in a minute.',
   'error.badRequest': "Something in the request wasn't valid. Try again, or reload the page.",
   'error.retry': 'Try again',
@@ -99,7 +100,7 @@ export const en = {
   'setup.rejected': 'Your Tibber token was rejected. It may have expired or been revoked.',
   'setup.step1': 'Create a personal access token at developer.tibber.com.',
   'setup.step2': 'Open the .env file next to docker-compose.yml and set TIBBER_TOKEN to your token.',
-  'setup.step3': 'Restart Off-peak with:',
+  'setup.step3': 'Restart Hourwise with:',
   'setup.step4': 'Reload this page.',
   'setup.note': 'For your security, the token is never entered in the browser.',
   'settings.open': 'Settings',
