@@ -127,6 +127,8 @@ export const en = {
   'storage.passwordOk': 'OK',
   'storage.loadFailed': 'Could not load the storage status. Check that the server is running.',
   'storage.wrongPassword': 'Wrong password.',
+  'storage.saveFailed': 'Could not save the change. Check that the server is running.',
+  'storage.badOrigin': 'The change was refused because the address did not match. If you use a reverse proxy, make sure it forwards the original Host.',
   'storage.savedNote': 'Saved data from {when} – {service} couldn\'t be reached.',
   'storage.savedNoteRate': 'Saved data from {when} – Tibber asked us to slow down.',
 } as const

@@ -88,3 +88,8 @@ test('the password is sent percent-encoded, so non-ASCII characters survive', as
   const h2 = vi.mocked(fetch).mock.calls[1][1]?.headers as Record<string, string>
   expect(h2['X-Settings-Password']).toBe('%C3%A5%C3%A4%C3%B6%E2%82%AC%20pass')
 })
+
+test('a 403 bad_origin keeps its own code', async () => {
+  respond(403, { error: 'bad_origin' })
+  await expect(deleteSavedData()).rejects.toMatchObject({ code: 'bad_origin' })
+})

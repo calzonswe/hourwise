@@ -36,6 +36,7 @@ const errorKey: Record<ApiErrorCode, MessageKey> = {
   wrong_password: 'storage.wrongPassword',
   storage_unavailable: 'storage.unavailable',
   storage_write_failed: 'storage.writeError',
+  bad_origin: 'storage.badOrigin',
   unknown: 'error.server',
 }
 

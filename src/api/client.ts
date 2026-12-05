@@ -10,6 +10,7 @@ const KNOWN: ApiErrorCode[] = [
   'wrong_password',
   'storage_unavailable',
   'storage_write_failed',
+  'bad_origin',
 ]
 
 async function request<T>(path: string, init: RequestInit): Promise<T> {

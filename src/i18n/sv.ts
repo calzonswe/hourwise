@@ -129,6 +129,8 @@ export const sv: { [K in keyof typeof en]: string } = {
   'storage.passwordOk': 'OK',
   'storage.loadFailed': 'Kunde inte hämta lagringsstatus. Kontrollera att servern är igång.',
   'storage.wrongPassword': 'Fel lösenord.',
+  'storage.saveFailed': 'Kunde inte spara ändringen. Kontrollera att servern är igång.',
+  'storage.badOrigin': 'Ändringen nekades eftersom adressen inte stämde. Om du använder en omvänd proxy, se till att den skickar vidare den ursprungliga Host-adressen.',
   'storage.savedNote': 'Sparad data från {when} – {service} gick inte att nå.',
   'storage.savedNoteRate': 'Sparad data från {when} – Tibber bad oss sakta ner.',
 }

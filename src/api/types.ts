@@ -93,6 +93,7 @@ export type ApiErrorCode =
   | 'wrong_password'
   | 'storage_unavailable'
   | 'storage_write_failed'
+  | 'bad_origin'
   | 'unknown'
 
 export class ApiError extends Error {

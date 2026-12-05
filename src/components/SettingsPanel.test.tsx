@@ -203,8 +203,30 @@ test('a network failure on save is not called a server problem', async () => {
   show(api)
   await userEvent.click(await screen.findByRole('switch'))
   const alert = await screen.findByRole('alert')
-  expect(alert).toHaveTextContent('Could not load the storage status')
+  expect(alert).toHaveTextContent('Could not save the change. Check that the server is running.')
+  expect(alert).not.toHaveTextContent('Could not load')
   expect(alert).not.toHaveTextContent('went wrong on the server')
+})
+
+test('a failed delete says the change could not be saved (Swedish too)', async () => {
+  const api = makeApi(status({ enabled: true, months: 3, firstMonth: '2026-01', lastMonth: '2026-03' }))
+  api.deleteSavedData.mockRejectedValueOnce(new ApiError('unknown'))
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  show(api, vi.fn(), 'sv')
+  await userEvent.click(await screen.findByRole('button', { name: 'Radera sparad data' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Radera' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Kunde inte spara ändringen. Kontrollera att servern är igång.')
+})
+
+test('bad_origin has its own reverse-proxy text', async () => {
+  const api = makeApi(status())
+  api.setStorageEnabled.mockRejectedValueOnce(new ApiError('bad_origin'))
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  show(api)
+  await userEvent.click(await screen.findByRole('switch'))
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'The change was refused because the address did not match. If you use a reverse proxy, make sure it forwards the original Host.'
+  )
 })
 
 test('password is cleared on close; focus goes to close button and back to opener', async () => {

@@ -175,11 +175,13 @@ export function SettingsPanel({
         ? t('storage.writeError')
         : errorCode === 'storage_unavailable'
           ? t('storage.unavailable')
-          : errorCode === 'unknown' || errorCode === 'server_unreachable'
-            ? t('storage.loadFailed')
-            : errorCode
-              ? t('storage.reason.internal')
-              : null
+          : errorCode === 'bad_origin'
+            ? t('storage.badOrigin')
+            : errorCode === 'unknown' || errorCode === 'server_unreachable'
+              ? t('storage.saveFailed')
+              : errorCode
+                ? t('storage.reason.internal')
+                : null
 
   const lines = status ? storageLines(status, t, lang, new Date()) : []
 
