@@ -22,8 +22,8 @@ export interface YearSummary {
   readyMonths: string[]
   /** failed or not-started */
   failedMonths: string[]
-  /** [first, last] comparable month when not all ready months are comparable, else null */
-  areaRange: string[] | null
+  /** the comparable months when they differ from the ready months, else null */
+  areaMonths: string[] | null
   hourly: Summary['hourly']
   corrections: ApiCorrection[]
   /** per ready month, for saved-data notes */
@@ -42,11 +42,7 @@ export function summarizeYear(months: YearMonth[]): YearSummary {
   const ready: ApiPeriod[] = []
   let firstProfileMonth: string | null = null
 
-  let consumption = 0
-  let totalCost = 0
-  let compConsumption = 0
-  let potential = 0
-  let difference = 0
+  const verdicts: Verdict[] = []
 
   for (const ym of months) {
     if (ym.status === 'failed' || ym.status === 'not-started') failedMonths.push(ym.month)
@@ -60,19 +56,11 @@ export function summarizeYear(months: YearMonth[]): YearSummary {
     ready.push(p)
     sources.push(p.source ?? { kind: 'live' })
     corrections.push(...p.profileCorrections)
-    if (firstProfileMonth === null && p.profileAvailable) firstProfileMonth = ym.month
+    if (firstProfileMonth === null && p.profileAvailable && p.profile.some((x) => x.value > 0)) firstProfileMonth = ym.month
 
     const comparable = (v.kind === 'saved' || v.kind === 'cost-more') && v.difference !== null && v.potentialCost !== null
-    if (v.kind !== 'empty') {
-      consumption += v.consumption
-      totalCost += v.totalCost
-    }
-    if (comparable) {
-      comparableMonths.push(ym.month)
-      compConsumption += v.consumption
-      potential += v.potentialCost!
-      difference += v.difference!
-    }
+    verdicts.push(v)
+    if (comparable) comparableMonths.push(ym.month)
     rows.push({
       month: ym.month,
       status: ym.status,
@@ -84,36 +72,9 @@ export function summarizeYear(months: YearMonth[]): YearSummary {
 
   corrections.sort((a, b) => Date.parse(a.start) - Date.parse(b.start))
 
-  const avgPrice = consumption > 0 ? totalCost / consumption : null
-  let verdict: Verdict
-  if (comparableMonths.length > 0) {
-    verdict = {
-      kind: difference >= 0 ? 'saved' : 'cost-more',
-      consumption,
-      totalCost,
-      potentialCost: potential,
-      difference,
-      percent: potential > 0 ? (difference / potential) * 100 : null,
-      avgPrice,
-      areaAvgPrice: compConsumption > 0 ? potential / compConsumption : null,
-    }
-  } else {
-    verdict = {
-      kind: consumption > 0 ? 'unavailable' : 'empty',
-      consumption,
-      totalCost,
-      potentialCost: null,
-      difference: null,
-      percent: null,
-      avgPrice,
-      areaAvgPrice: null,
-    }
-  }
-
-  const areaRange =
-    comparableMonths.length > 0 && comparableMonths.length < readyMonths.length
-      ? [comparableMonths[0], comparableMonths[comparableMonths.length - 1]]
-      : null
+  const verdict = combineMonthVerdicts(verdicts)
+  const areaMonths =
+    comparableMonths.length > 0 && comparableMonths.length !== readyMonths.length ? comparableMonths : null
 
   return {
     verdict,
@@ -121,7 +82,7 @@ export function summarizeYear(months: YearMonth[]): YearSummary {
     comparableMonths,
     readyMonths,
     failedMonths,
-    areaRange,
+    areaMonths,
     hourly: hourlyOf(combine(ready)),
     corrections,
     sources,
@@ -141,5 +102,49 @@ function combine(ready: ApiPeriod[]): ApiPeriod {
     profileAvailable: ready.some((p) => p.profileAvailable),
     profileCorrections: [],
     gaps: [],
+  }
+}
+
+/** Adds monthly verdicts into one. Months of kind 'empty' contribute nothing. */
+export function combineMonthVerdicts(vs: Verdict[]): Verdict {
+  let consumption = 0
+  let totalCost = 0
+  let compConsumption = 0
+  let potential = 0
+  let difference = 0
+  let comparable = 0
+  for (const v of vs) {
+    if (v.kind === 'empty') continue
+    consumption += v.consumption
+    totalCost += v.totalCost
+    if ((v.kind === 'saved' || v.kind === 'cost-more') && v.difference !== null && v.potentialCost !== null) {
+      comparable++
+      compConsumption += v.consumption
+      potential += v.potentialCost
+      difference += v.difference
+    }
+  }
+  const avgPrice = consumption > 0 ? totalCost / consumption : null
+  if (comparable > 0) {
+    return {
+      kind: difference >= 0 ? 'saved' : 'cost-more',
+      consumption,
+      totalCost,
+      potentialCost: potential,
+      difference,
+      percent: potential > 0 ? (difference / potential) * 100 : null,
+      avgPrice,
+      areaAvgPrice: compConsumption > 0 ? potential / compConsumption : null,
+    }
+  }
+  return {
+    kind: consumption > 0 ? 'unavailable' : 'empty',
+    consumption,
+    totalCost,
+    potentialCost: null,
+    difference: null,
+    percent: null,
+    avgPrice,
+    areaAvgPrice: null,
   }
 }
