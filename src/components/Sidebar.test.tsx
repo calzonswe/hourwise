@@ -119,3 +119,34 @@ test('Swedish cost label', () => {
     screen.getByText('Alla belopp inkluderar moms. Energikostnaden är spotpriset plus Tibbers påslag per kWh; månadsavgiften ingår inte.')
   ).toBeInTheDocument()
 })
+
+const savedLine = "Saved data from 2 Dec, 14:05 – Tibber couldn't be reached."
+
+test('shows a saved-data note first in the notes block', () => {
+  const { container } = render(
+    <LanguageProvider initial="en">
+      <Sidebar summary={base} savedNotes={[savedLine]} />
+    </LanguageProvider>
+  )
+  expect(screen.getByText(savedLine)).toBeInTheDocument()
+  const notes = container.querySelectorAll('.sidebar-notes > p')
+  expect(notes[0]).toHaveTextContent(savedLine)
+  expect(notes).toHaveLength(2) // the saved note and the VAT note
+})
+
+test('no saved-data note when the prop is absent or empty', () => {
+  const { container, unmount } = render(
+    <LanguageProvider initial="en">
+      <Sidebar summary={base} />
+    </LanguageProvider>
+  )
+  expect(screen.queryByText(/Saved data from/)).not.toBeInTheDocument()
+  expect(container.querySelectorAll('.sidebar-notes > p')).toHaveLength(1) // only the VAT note
+  unmount()
+  render(
+    <LanguageProvider initial="en">
+      <Sidebar summary={base} savedNotes={[]} />
+    </LanguageProvider>
+  )
+  expect(screen.queryByText(/Saved data from/)).not.toBeInTheDocument()
+})

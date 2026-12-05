@@ -10,10 +10,12 @@ export function Sidebar({
   summary,
   caption,
   corrections = [],
+  savedNotes = [],
 }: {
   summary: Summary
   caption?: string
   corrections?: ApiCorrection[]
+  savedNotes?: string[]
 }) {
   const { t, lang } = useI18n()
   const headingId = useId()
@@ -47,6 +49,9 @@ export function Sidebar({
         </dl>
 
         <div className="sidebar-notes">
+          {savedNotes.map((note) => (
+            <p key={note}>{note}</p>
+          ))}
           {summary.daysCovered < summary.expectedDays && (
             <p>{t('metrics.coverage', { covered: summary.daysCovered, expected: summary.expectedDays })}</p>
           )}

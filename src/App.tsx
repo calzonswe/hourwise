@@ -11,6 +11,7 @@ import { SetupScreen } from './components/SetupScreen'
 import { Sidebar } from './components/Sidebar'
 import { EmptyView, ErrorView, LoadingView } from './components/StateViews'
 import { TopBar } from './components/TopBar'
+import { savedNote } from './components/storageText'
 import { verdictText } from './components/verdictText'
 import { useI18n } from './i18n'
 import { formatMonth, formatSoFar } from './i18n/format'
@@ -101,11 +102,13 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
   else if (summary.verdict.kind === 'empty') content = <EmptyView messageKey="state.empty" />
   else {
     const partialMonth = view.period.kind === 'month' && period.status === 'ready' && period.data.period.partial
+    const note = period.status === 'ready' ? savedNote(period.data.source, t, lang) : null
     content = (
       <div className="layout">
         <Sidebar
           summary={summary}
           corrections={period.status === 'ready' ? period.data.profileCorrections : []}
+          savedNotes={note ? [note] : []}
           caption={
             partialMonth && view.period.kind === 'month'
               ? t('period.soFar', {
