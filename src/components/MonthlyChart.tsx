@@ -6,7 +6,7 @@ import './chartSetup'
 import type { MonthRow } from '../calc/year'
 import { useI18n } from '../i18n'
 import { formatNumber } from '../i18n/format'
-import { describedBy, monthlyChartData, monthlyRowNote, monthlySummary } from './chartData'
+import { monthlyChartData, monthlyRowLines, monthlyRowNote, monthlySummary } from './chartData'
 import { prefersReducedMotion, useChartColors } from './chartColors'
 
 /** Show the tooltip for one month (both bars) so keyboard users see what a mouse user would. */
@@ -22,9 +22,11 @@ export function MonthlyChart({ rows, onOpenMonth }: { rows: MonthRow[]; onOpenMo
   const { t, lang } = useI18n()
   const c = useChartColors()
   const summaryId = useId()
+  const listId = useId()
   const chartRef = useRef<ChartJS | null>(null)
   const [focused, setFocused] = useState<number | null>(null)
   const summary = useMemo(() => monthlySummary(rows, t, lang) ?? '', [rows, t, lang])
+  const lines = useMemo(() => monthlyRowLines(rows, t, lang), [rows, t, lang])
   const data = useMemo(() => monthlyChartData(rows, c, t, lang), [rows, c, t, lang])
 
   const move = (index: number) => {
@@ -51,7 +53,7 @@ export function MonthlyChart({ rows, onOpenMonth }: { rows: MonthRow[]; onOpenMo
         aria-label={t('chart.monthly.title')}
         role="img"
         tabIndex={0}
-        aria-describedby={describedBy(summary, summaryId)}
+        aria-describedby={[summary ? summaryId : '', lines.length ? listId : ''].filter(Boolean).join(' ') || undefined}
         onKeyDown={onKeyDown}
         onBlur={() => {
           setFocused(null)
@@ -80,8 +82,8 @@ export function MonthlyChart({ rows, onOpenMonth }: { rows: MonthRow[]; onOpenMo
                   const row = rows[ctx.dataIndex]
                   const value = ctx.parsed.y
                   if (value === null || value === undefined || Number.isNaN(value)) {
-                    // Only the first dataset carries the explanation, to avoid saying it twice.
-                    return ctx.datasetIndex === 0 && row ? `${ctx.dataset.label}: ${monthlyRowNote(row, t) ?? ''}` : ''
+                    const note = row ? monthlyRowNote(row, t) : null
+                    return `${ctx.dataset.label}: ${note ?? t('chart.monthly.noComparison')}`
                   }
                   return `${ctx.dataset.label}: ${formatNumber(Number(value), lang, ctx.dataset.yAxisID === 'kwh' ? 1 : 0)}`
                 },
@@ -95,6 +97,11 @@ export function MonthlyChart({ rows, onOpenMonth }: { rows: MonthRow[]; onOpenMo
           },
         }}
       />
+      <ul className="sr-only" id={listId}>
+        {lines.map((l, i) => (
+          <li key={rows[i].month}>{l}</li>
+        ))}
+      </ul>
       {summary && (
         <p className="sr-only" id={summaryId}>
           {summary}

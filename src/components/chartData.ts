@@ -3,7 +3,7 @@ import type { Day } from '../calc/types'
 import type { Summary } from '../calc/summary'
 import type { Lang, MessageKey } from '../i18n'
 import type { MonthRow } from '../calc/year'
-import { formatDayLabel, formatKr, formatMonthName, formatPrice } from '../i18n/format'
+import { formatDayLabel, formatKr, formatKwh, formatMonth, formatMonthName, formatPrice } from '../i18n/format'
 import type { ChartColors } from './chartColors'
 
 type T = (key: MessageKey, vars?: Record<string, string | number>) => string
@@ -132,7 +132,7 @@ export function monthlyChartData(rows: MonthRow[], c: ChartColors, t: T, lang: L
         label: t('chart.monthly.saved'),
         data: saved,
         yAxisID: 'kr',
-        // Green when hourly metering saved money, blue (neutral, not red) when it cost extra.
+        // Green when hourly metering saved money (or broke even), blue (neutral, not red) when it cost extra.
         backgroundColor: saved.map((v) => (v !== null && v < 0 ? c.line1 : c.line3)),
         borderRadius: 4,
       },
@@ -155,7 +155,24 @@ export function monthlySummary(rows: MonthRow[], t: T, lang: Lang): string | nul
   return t('chart.monthly.summary', {
     month: formatMonthName(best.month, lang),
     amount: formatKr(best.difference as number, lang),
-    n: compared.filter((r) => (r.difference as number) > 0).length,
+    n: compared.filter((r) => (r.difference as number) >= 0).length,
     m: compared.length,
+  })
+}
+
+/** One plain-language line per month for screen readers. */
+export function monthlyRowLines(rows: MonthRow[], t: T, lang: Lang): string[] {
+  return rows.map((r) => {
+    const month = formatMonth(r.month, lang)
+    const note = monthlyRowNote(r, t)
+    const kwh = finiteOrNull(r.kwh)
+    const diff = finiteOrNull(r.difference)
+    if (r.status !== 'ready' || kwh === null) return t('chart.monthly.rowNote', { month, note: note ?? t('chart.monthly.noComparison') })
+    if (diff === null) return t('chart.monthly.rowNone', { month, kwh: formatKwh(kwh, lang) })
+    return t(diff >= 0 ? 'chart.monthly.rowSaved' : 'chart.monthly.rowPaid', {
+      month,
+      kwh: formatKwh(kwh, lang),
+      amount: formatKr(Math.abs(diff), lang),
+    })
   })
 }

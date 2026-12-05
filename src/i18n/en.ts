@@ -54,6 +54,10 @@ export const en = {
     'Bars show how much you used each month. The second bar shows what hourly metering saved (or cost extra) compared with a monthly-average contract that month. Tap a month to open it.',
   'chart.monthly.summary':
     'Best month: {month}, saved {amount}. {n} of {m} months saved money.',
+  'chart.monthly.rowNote': '{month}: {note}',
+  'chart.monthly.rowNone': '{month}: {kwh}, no comparison',
+  'chart.monthly.rowSaved': '{month}: {kwh}, saved {amount}',
+  'chart.monthly.rowPaid': '{month}: {kwh}, paid {amount} extra',
   'chart.hourly.title': 'By hour of day',
   'chart.hourly.yours': 'Your usage (% per hour)',
   'chart.hourly.average': 'Average household (% per hour)',

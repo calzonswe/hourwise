@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dailyChartData, dailySummary, describedBy, hourlyChartData, hourlySummary, monthlyChartData, monthlyRowNote, monthlySummary } from './chartData'
+import { dailyChartData, dailySummary, describedBy, hourlyChartData, hourlySummary, monthlyChartData, monthlyRowLines, monthlyRowNote, monthlySummary } from './chartData'
 import type { MonthRow } from '../calc/year'
 import { translate } from '../i18n'
 import type { Day } from '../calc/types'
@@ -125,4 +125,28 @@ test('monthly tooltip text per status', () => {
   expect(monthlyRowNote(rows[3], t)).toBe("couldn't load")
   expect(monthlyRowNote({ ...rows[3], status: 'loading' }, t)).toBe('Loading your data…')
   expect(monthlyRowNote({ ...rows[3], status: 'not-started' }, t)).toBe('Loading your data…')
+})
+
+test('monthly: a tie (difference 0) counts as saved', () => {
+  const tie: MonthRow[] = [{ month: '2026-05', status: 'ready', kwh: 10, cost: 1, difference: 0 }]
+  const d = monthlyChartData(tie, colors, t, 'en')
+  expect((d.datasets[1] as unknown as { backgroundColor: string[] }).backgroundColor).toEqual(['c'])
+  expect(monthlySummary(tie, t, 'en')).toBe('Best month: May, saved 0 kr. 1 of 1 months saved money.')
+})
+
+test('monthly row lines for screen readers, English and Swedish', () => {
+  const all = [...rows, { month: '2026-05', status: 'loading', kwh: null, cost: null, difference: null } as MonthRow]
+  expect(monthlyRowLines(all, t, 'en')).toEqual([
+    'January 2026: 500 kWh, saved 120 kr',
+    'February 2026: 400 kWh, paid 30 kr extra',
+    'March 2026: 300 kWh, no comparison',
+    "April 2026: couldn't load",
+    'May 2026: Loading your data…',
+  ])
+  const tsv = (k: Parameters<typeof translate>[1], v?: Record<string, string | number>) => translate('sv', k, v)
+  const sv = monthlyRowLines(rows, tsv, 'sv')
+  expect(sv[0]).toMatch(/^januari 2026: 500 kWh, sparade 120 kr$/)
+  expect(sv[1]).toMatch(/betalade 30 kr extra$/)
+  expect(sv[2]).toMatch(/ingen jämförelse$/)
+  expect(sv[3]).toMatch(/gick inte att hämta$/)
 })

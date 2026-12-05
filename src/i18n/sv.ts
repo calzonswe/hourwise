@@ -56,6 +56,10 @@ export const sv: { [K in keyof typeof en]: string } = {
     'Staplarna visar hur mycket du använde varje månad. Den andra stapeln visar vad timmätning sparade (eller kostade extra) jämfört med ett månadsmedelpris den månaden. Tryck på en månad för att öppna den.',
   'chart.monthly.summary':
     'Bästa månad: {month}, sparade {amount}. {n} av {m} månader sparade pengar.',
+  'chart.monthly.rowNote': '{month}: {note}',
+  'chart.monthly.rowNone': '{month}: {kwh}, ingen jämförelse',
+  'chart.monthly.rowSaved': '{month}: {kwh}, sparade {amount}',
+  'chart.monthly.rowPaid': '{month}: {kwh}, betalade {amount} extra',
   'chart.hourly.title': 'Per timme på dygnet',
   'chart.hourly.yours': 'Din förbrukning (% per timme)',
   'chart.hourly.average': 'Snitthushåll (% per timme)',
