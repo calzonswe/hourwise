@@ -1,6 +1,6 @@
 # Day and week views — design
 
-- **Status:** Approved in chat 2026-12-05; waiting for review of this written spec.
+- **Status:** Approved 2026-12-05. Corrected the same day (before any code): Day and Week savings use the month's contract price; see "How the savings are worked out".
 - **Builds on:** `docs/specs/2026-12-04-modernize-and-redesign-design.md` (month view, calculation, layout, i18n), `docs/specs/2026-12-05-local-storage-design.md` (saved months), `docs/specs/2026-12-05-year-view-design.md` (browser adds up month answers).
 
 ## Goal
@@ -25,6 +25,7 @@ So the quarter-hour feature is **15-minute prices shown in the Day chart**. All 
 | Day tab content | Savings card + one chart (hourly usage, 15-minute price, typical-home line) | Month layout for one day (two charts showing the same 24 hours) |
 | Week | Calendar week Monday–Sunday (Swedish/ISO week numbers), Month layout | Rolling last 7 days |
 | Where they open | Day: yesterday. Week: the current week "so far". Cannot step past these | Allow today/tomorrow with prices only; Week opens on the last complete week |
+| How a day's or week's savings are worked out | Your kWh in the day/week × **that month's** contract price (the month view's profile-weighted average), against what you paid by the hour. The days of a month add up exactly to the month figure | Pricing each day with its own profile-weighted average (answers "what would a typical home have paid that day", not "what would my contract have cost"; days would not add up to the month) |
 | How it is built | Browser cuts the day or week out of the ordinary month answer(s); one new small server request for a day's 15-minute prices | New `day`/`week` periods on the server (duplicates the outage and saved-data logic); saving 15-minute prices on disk (about 4× the saved data and a file-format migration) |
 
 ## What the user sees
@@ -39,7 +40,7 @@ So the quarter-hour feature is **15-minute prices shown in the Day chart**. All 
 - **Header:** "‹ Friday 4 December 2026 ›" (Swedish: "fredag 4 december 2026"). The arrows step one day. "›" is disabled on yesterday. "‹" is always enabled.
 - **Sidebar:** the same card as the month view:
   - the verdict ("You saved 3.2 kr" / "Hourly metering cost you 1.4 kr more")
-  - energy used, your average price, area average price, energy cost
+  - energy used, your average price, **monthly contract price (November)**, energy cost. For a week spanning two months the label names both months and the value is the kWh-weighted mix of the two prices.
 - **Amounts under 10 kr are shown with one decimal** in the Day and Week views (verdict and energy cost), so small days do not round to "0 kr". From 10 kr up, whole kronor as elsewhere.
 - **One chart, "Hour by hour":**
   - **Bars:** your usage per hour (kWh, left axis).
@@ -57,7 +58,8 @@ So the quarter-hour feature is **15-minute prices shown in the Day chart**. All 
 - A week that spans two months or two years works normally (for example week 1 of 2027 starts on Monday 4 January 2027; week 53 of 2026 runs 28 Dec 2026 – 3 Jan 2027).
 
 ### Notes shown on the page
-- **No pattern yet** (usually yesterday and the day before): the own numbers are shown without a verdict, with the note "The comparison appears when eSett publishes the area data, usually within 2 days." This uses the month view's existing "no comparison yet" behaviour and wording style.
+- **No contract price yet** (the month has no published area pattern at all; in practice the first ~2 days of each month, and months before eSett's data starts): the own numbers are shown without a verdict, with the note "The comparison appears when eSett publishes the area data, usually within 2 days." Yesterday normally does get a verdict, because the contract price only needs some days of the month.
+- **Current month:** its contract price is "so far" and can still move a little until the month ends, the same caveat as the month view.
 - **No usage at all** for the day or week: "No usage data for this day" / "… for this week" (the existing empty view).
 - **Saved data:** shown with the existing "Saved data from …" note.
 
@@ -74,7 +76,13 @@ So the quarter-hour feature is **15-minute prices shown in the Day chart**. All 
   - It sets `period` to the range, with `partial` and `expectedDays` worked out for the range.
   - It keeps `profileCorrections` inside the range.
   - It takes the `source` note from the months used, so a saved month shows the saved note.
-- **The calculation:** the result goes through the existing `summarize()`, unchanged. Day, Week and Month therefore use one calculation and cannot disagree. The monthly-average comparison is already worked out day by day, so a day or week figure is exactly the sum of its days.
+- **How the savings are worked out** (new pure function `summarizeRange(months, from, to)`):
+  - For each month the range touches, take that month's **contract price** = the `weightedAverage` the month view already computes from the **whole month's** data (`aggregateDays(...).weightedAverage`).
+  - For the range's own slots (via `slicePeriod`), compute `aggregateDays` as today: complete days, kWh, cost paid by the hour.
+  - Contract cost = Σ over months (kWh of the range's complete days in that month × that month's contract price). Difference = contract cost − cost paid. Verdict kinds, percent and the "empty" / "unavailable" rules are as in `computeVerdict`.
+  - "Unavailable" when any month touched has no contract price; for a week touching two months where only one has a price, the verdict covers the days of the month that has one and the card says "Based on n of 7 days".
+  - Because every kWh of a month is priced at the same contract price, the day verdicts of a month add up exactly to the month verdict.
+- The daily and hour-of-day charts and the "typical home" line use the sliced data as they do today (they describe usage patterns, not the contract).
 - **Date helpers** (pure, Stockholm time):
   - yesterday
   - the ISO week of a date and its Monday
@@ -100,7 +108,7 @@ So the quarter-hour feature is **15-minute prices shown in the Day chart**. All 
 | Month request fails | As today: saved data if storage is on, otherwise the error view with *Try again*. |
 | Tibber rejects the token | As today: the setup screen. |
 | Day/week before the first data | The empty view. The back arrow stays enabled (no extra request to find the first day). |
-| Week with only some days having a pattern | The verdict sums the days that have one, and the card says "Based on n of 7 days", in the same style as the year view's "Based on n of 12 months". |
+| Week where only one of its two months has a contract price | The verdict covers the days of the month that has one, and the card says "Based on n of 7 days", in the same style as the year view's "Based on n of 12 months". |
 | Clock-change days | 23 or 25 hourly slots and 92 or 100 price slots. Tests cover both. |
 | eSett spike corrections inside the range | The existing "Corrected: …" note is shown when the correction falls in the day or week. |
 
@@ -129,7 +137,7 @@ Dates and week numbers are formatted with `Intl` in the page language.
   - exact slot counts for normal days and clock-change days
   - joining two months
   - gaps, corrections and source carried through correctly
-- **Cross-check:** on the October 2026 golden fixture, the sum of the 31 day verdicts and the sum of the week verdicts both equal the month verdict, within 0.01 kr.
+- **Cross-check:** on the October 2026 golden fixture, the sum of the 31 day differences equals the month verdict's difference within 0.01 kr, and so does the sum of the week differences when each week is limited to October's days. A week spanning two months equals its Monday-to-month-end part plus its month-start-to-Sunday part.
 - **Server `/api/prices`:**
   - a correct answer
   - malformed, impossible and future days
