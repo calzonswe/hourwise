@@ -41,3 +41,13 @@ export const formatDayLabel = (d: Date, lang: Lang) =>
     month: 'short',
     timeZone: 'Europe/Stockholm',
   }).format(d)
+
+/** "30 Nov, 00:00" in Stockholm time. */
+export const formatDateTime = (d: Date, lang: Lang) =>
+  new Intl.DateTimeFormat(locale(lang), {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Europe/Stockholm',
+  }).format(d)

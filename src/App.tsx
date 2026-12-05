@@ -100,6 +100,7 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
       <div className="layout">
         <Sidebar
           summary={summary}
+          corrections={period.status === 'ready' ? period.data.profileCorrections : []}
           caption={
             partialMonth && view.period.kind === 'month'
               ? t('period.soFar', {

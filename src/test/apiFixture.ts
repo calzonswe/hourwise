@@ -17,6 +17,7 @@ export function octoberApiPeriod(overrides: Partial<ApiPeriod> = {}): ApiPeriod 
     prices: f.price.map((p) => ({ start: p.startsAt, total: p.total })),
     profile: f.profile.map((p) => ({ start: p.time, value: p.value })),
     profileAvailable: true,
+    profileCorrections: [],
     gaps: ['2026-10-12'],
     ...overrides,
   }

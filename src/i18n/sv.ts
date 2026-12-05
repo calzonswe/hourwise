@@ -34,6 +34,10 @@ export const sv: { [K in keyof typeof en]: string } = {
   'metrics.totalCost': 'Total spotkostnad',
   'metrics.coverage': 'Baserat på {covered} av {expected} dagar',
   'metrics.vatNote': 'Alla belopp inkluderar moms.',
+  'metrics.correctedOne':
+    'Korrigerat: eSetts områdesprofil hade ett uppenbart fel {when} ({original} i stället för ungefär {replacement}). Värdet ersattes med snittet av värdena runt omkring.',
+  'metrics.correctedMany':
+    'Korrigerat: eSetts områdesprofil hade {count} uppenbara fel, det första {when}. Varje värde ersattes med snittet av värdena runt omkring.',
   'chart.daily.title': 'Dag för dag',
   'chart.daily.usage': 'Förbrukning (kWh)',
   'chart.daily.yourPrice': 'Ditt pris (kr/kWh)',

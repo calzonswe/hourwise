@@ -46,7 +46,15 @@ export interface ApiPeriod {
   prices: ApiPrice[]
   profile: ApiProfile[]
   profileAvailable: boolean
+  /** eSett values the server smoothed as obvious errors (shown to the user). */
+  profileCorrections: ApiCorrection[]
   gaps: string[]
+}
+
+export interface ApiCorrection {
+  start: string
+  original: number
+  replacement: number
 }
 
 export type ApiErrorCode =

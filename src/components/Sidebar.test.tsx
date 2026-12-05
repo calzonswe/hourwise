@@ -63,3 +63,40 @@ test('is a labelled region without a live region', () => {
   expect(region).toBeInTheDocument()
   expect(container.querySelector('[aria-live]')).toBeNull()
 })
+
+const spike = { start: '2026-11-29T23:00:00Z', original: 800.92192, replacement: 5.575 }
+
+test('says plainly when an eSett value was smoothed', () => {
+  render(
+    <LanguageProvider initial="en">
+      <Sidebar summary={base} corrections={[spike]} />
+    </LanguageProvider>
+  )
+  expect(
+    screen.getByText(
+      nb("Corrected: eSett's area profile had an obvious error on 30 Nov, 00:00 \\(800.9 instead of about 5.6\\). It was replaced with the average of the values around it.")
+    )
+  ).toBeInTheDocument()
+})
+
+test('several corrections are counted, in Swedish too', () => {
+  render(
+    <LanguageProvider initial="sv">
+      <Sidebar summary={base} corrections={[spike, { ...spike, start: '2026-11-30T10:00:00Z' }]} />
+    </LanguageProvider>
+  )
+  expect(
+    screen.getByText(
+      nb('Korrigerat: eSetts områdesprofil hade 2 uppenbara fel, det första 30 nov. 00:00. Varje värde ersattes med snittet av värdena runt omkring.')
+    )
+  ).toBeInTheDocument()
+})
+
+test('no correction note when nothing was changed', () => {
+  render(
+    <LanguageProvider initial="en">
+      <Sidebar summary={base} corrections={[]} />
+    </LanguageProvider>
+  )
+  expect(screen.queryByText(/Corrected:/)).not.toBeInTheDocument()
+})

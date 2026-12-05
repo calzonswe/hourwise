@@ -32,6 +32,10 @@ export const en = {
   'metrics.totalCost': 'Total spot cost',
   'metrics.coverage': 'Based on {covered} of {expected} days',
   'metrics.vatNote': 'All amounts include VAT.',
+  'metrics.correctedOne':
+    "Corrected: eSett's area profile had an obvious error on {when} ({original} instead of about {replacement}). It was replaced with the average of the values around it.",
+  'metrics.correctedMany':
+    "Corrected: eSett's area profile had {count} obvious errors, the first on {when}. Each was replaced with the average of the values around it.",
   'chart.daily.title': 'Day by day',
   'chart.daily.usage': 'Usage (kWh)',
   'chart.daily.yourPrice': 'Your price (kr/kWh)',
