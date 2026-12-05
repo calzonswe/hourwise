@@ -4,6 +4,7 @@ import type { PeriodSelection } from '../state/viewState'
 export function PeriodMenu(props: {
   period: PeriodSelection
   lastMonth: string
+  lastYear: string
   onChange: (p: PeriodSelection) => void
 }) {
   const { t } = useI18n()
@@ -12,6 +13,9 @@ export function PeriodMenu(props: {
     <div className="segmented" role="group" aria-label={t('period.label')}>
       <button type="button" aria-pressed={isMonth} onClick={() => !isMonth && props.onChange({ kind: 'month', month: props.lastMonth })}>
         {t('period.month')}
+      </button>
+      <button type="button" aria-pressed={props.period.kind === 'year'} onClick={() => props.period.kind !== 'year' && props.onChange({ kind: 'year', year: props.lastYear })}>
+        {t('period.year')}
       </button>
       <button type="button" aria-pressed={props.period.kind === 'last32'} onClick={() => props.period.kind !== 'last32' && props.onChange({ kind: 'last32' })}>
         {t('period.last32')}

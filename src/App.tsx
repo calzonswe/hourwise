@@ -16,7 +16,7 @@ import { verdictText } from './components/verdictText'
 import { useI18n } from './i18n'
 import { formatMonth, formatSoFar } from './i18n/format'
 import { usePeriodData } from './state/usePeriodData'
-import { stockholmMonth, useViewState } from './state/viewState'
+import { stockholmMonth, stockholmYear, useViewState } from './state/viewState'
 import './App.css'
 
 type Loadable<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 'error'; error: ApiError }
@@ -145,6 +145,8 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
         homeId={homeId}
         view={view}
         maxMonth={maxMonth}
+        maxYear={stockholmYear(now())}
+        yearEmpty={false}
         onViewChange={setView}
         onOpenAbout={openAbout}
         onOpenSettings={openSettings}

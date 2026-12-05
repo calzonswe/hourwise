@@ -6,6 +6,7 @@ import { HomePicker } from './HomePicker'
 import { Icon } from './Icon'
 import { LanguageSwitch } from './LanguageSwitch'
 import { MonthNav } from './MonthNav'
+import { YearNav } from './YearNav'
 import { PeriodMenu } from './PeriodMenu'
 import './TopBar.css'
 
@@ -14,6 +15,8 @@ export function TopBar(props: {
   homeId: string | null
   view: ViewState
   maxMonth: string
+  maxYear: string
+  yearEmpty: boolean
   onViewChange: (v: ViewState) => void
   onOpenAbout: () => void
   onOpenSettings: () => void
@@ -49,6 +52,7 @@ export function TopBar(props: {
       : view.period.kind === 'year'
         ? (yearOfMonth(props.maxMonth) === view.period.year ? props.maxMonth : `${view.period.year}-01`)
         : shiftMonth(props.maxMonth, -1)
+  const lastYear = view.period.kind === 'month' ? yearOfMonth(view.period.month) : props.maxYear
 
   return (
     <header className="topbar" ref={headerRef} inert={props.inert}>
@@ -63,7 +67,12 @@ export function TopBar(props: {
               onChange={(month) => onViewChange({ ...view, period: { kind: 'month', month } })}
             />
           ) : view.period.kind === 'year' ? (
-            <span className="month-nav-label">{view.period.year}</span>
+            <YearNav
+              year={view.period.year}
+              maxYear={props.maxYear}
+              prevDisabled={props.yearEmpty}
+              onChange={(year) => onViewChange({ ...view, period: { kind: 'year', year } })}
+            />
           ) : (
             <span className="month-nav-label">{t('period.last32')}</span>
           )}
@@ -87,7 +96,7 @@ export function TopBar(props: {
                 onViewChange({ ...view, home })
               }} />
           )}
-          <PeriodMenu period={view.period} lastMonth={lastMonth} onChange={(period) => {
+          <PeriodMenu period={view.period} lastMonth={lastMonth} lastYear={lastYear} onChange={(period) => {
               setMenuOpen(false)
               onViewChange({ ...view, period })
             }} />

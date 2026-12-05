@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { LanguageProvider } from '../i18n'
 import { TopBar } from './TopBar'
 import { MonthNav } from './MonthNav'
+import { YearNav } from './YearNav'
 import { AboutPanel } from './AboutPanel'
 
 const wrap = (ui: ReactNode) => render(<LanguageProvider initial="en">{ui}</LanguageProvider>)
@@ -35,6 +36,8 @@ test('top bar switches period and language, hides home picker for one home', asy
       homeId="h1"
       view={{ home: 'h1', period: { kind: 'month', month: '2026-11' } }}
       maxMonth="2026-12"
+      maxYear="2026"
+      yearEmpty={false}
       onViewChange={onViewChange}
       onOpenAbout={() => {}}
       onOpenSettings={() => {}}
@@ -58,6 +61,8 @@ test('home picker appears with several homes', async () => {
       homeId="h1"
       view={{ home: 'h1', period: { kind: 'last32' } }}
       maxMonth="2026-12"
+      maxYear="2026"
+      yearEmpty={false}
       onViewChange={onViewChange}
       onOpenAbout={() => {}}
       onOpenSettings={() => {}}
@@ -74,6 +79,8 @@ const phoneBar = (onViewChange = vi.fn()) =>
       homeId="h1"
       view={{ home: 'h1', period: { kind: 'month', month: '2026-11' } }}
       maxMonth="2026-12"
+      maxYear="2026"
+      yearEmpty={false}
       onViewChange={onViewChange}
       onOpenAbout={() => {}}
       onOpenSettings={() => {}}
@@ -129,6 +136,8 @@ test('top bar header carries the inert attribute when inert', () => {
     homeId: 'h1',
     view: { home: 'h1', period: { kind: 'month' as const, month: '2026-11' } },
     maxMonth: '2026-12',
+    maxYear: '2026',
+    yearEmpty: false,
     onViewChange: () => {},
     onOpenAbout: () => {},
     onOpenSettings: () => {},
@@ -178,6 +187,8 @@ test('settings button opens the settings panel', async () => {
       homeId="h1"
       view={{ home: 'h1', period: { kind: 'month', month: '2026-11' } }}
       maxMonth="2026-12"
+      maxYear="2026"
+      yearEmpty={false}
       onViewChange={() => {}}
       onOpenAbout={() => {}}
       onOpenSettings={onOpenSettings}
@@ -185,4 +196,72 @@ test('settings button opens the settings panel', async () => {
   )
   await userEvent.click(screen.getByRole('button', { name: 'Settings' }))
   expect(onOpenSettings).toHaveBeenCalledTimes(1)
+})
+
+const yearBar = (period: { kind: 'month'; month: string } | { kind: 'year'; year: string } | { kind: 'last32' }, extra: { yearEmpty?: boolean } = {}) => {
+  const onViewChange = vi.fn()
+  wrap(
+    <TopBar
+      homes={[{ id: 'h1', address: 'A', priceArea: 'SE3', gridArea: 'X' }]}
+      homeId="h1"
+      view={{ home: 'h1', period }}
+      maxMonth="2026-12"
+      maxYear="2026"
+      yearEmpty={extra.yearEmpty ?? false}
+      onViewChange={onViewChange}
+      onOpenAbout={() => {}}
+      onOpenSettings={() => {}}
+    />
+  )
+  return onViewChange
+}
+
+test('Year button switches from a month to its year', async () => {
+  const onViewChange = yearBar({ kind: 'month', month: '2026-11' })
+  await userEvent.click(screen.getByRole('button', { name: 'Year' }))
+  expect(onViewChange).toHaveBeenLastCalledWith({ home: 'h1', period: { kind: 'year', year: '2026' } })
+})
+
+test('Year button from last 32 days gives the current year', async () => {
+  const onViewChange = yearBar({ kind: 'last32' })
+  await userEvent.click(screen.getByRole('button', { name: 'Year' }))
+  expect(onViewChange).toHaveBeenLastCalledWith({ home: 'h1', period: { kind: 'year', year: '2026' } })
+})
+
+test('Month button from a past year gives January of that year', async () => {
+  const onViewChange = yearBar({ kind: 'year', year: '2024' })
+  await userEvent.click(screen.getByRole('button', { name: 'Month' }))
+  expect(onViewChange).toHaveBeenLastCalledWith({ home: 'h1', period: { kind: 'month', month: '2024-01' } })
+})
+
+test('year mode shows year arrows that step years', async () => {
+  const onViewChange = yearBar({ kind: 'year', year: '2025' })
+  expect(screen.getByText('2025')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Previous year' }))
+  expect(onViewChange).toHaveBeenLastCalledWith({ home: 'h1', period: { kind: 'year', year: '2024' } })
+  await userEvent.click(screen.getByRole('button', { name: 'Next year' }))
+  expect(onViewChange).toHaveBeenLastCalledWith({ home: 'h1', period: { kind: 'year', year: '2026' } })
+})
+
+test('year arrows: next disabled at max, previous disabled when the year is empty', () => {
+  yearBar({ kind: 'year', year: '2026' }, { yearEmpty: true })
+  expect(screen.getByRole('button', { name: 'Next year' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Previous year' })).toBeDisabled()
+})
+
+test('year keys: ArrowLeft steps back, ArrowRight is ignored at max', () => {
+  const onChange = vi.fn()
+  wrap(<YearNav year="2026" maxYear="2026" prevDisabled={false} onChange={onChange} />)
+  fireEvent.keyDown(window, { key: 'ArrowLeft' })
+  expect(onChange).toHaveBeenLastCalledWith('2025')
+  onChange.mockClear()
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  expect(onChange).not.toHaveBeenCalled()
+})
+
+test('year ArrowLeft is ignored when previous is disabled', () => {
+  const onChange = vi.fn()
+  wrap(<YearNav year="2026" maxYear="2026" prevDisabled onChange={onChange} />)
+  fireEvent.keyDown(window, { key: 'ArrowLeft' })
+  expect(onChange).not.toHaveBeenCalled()
 })
