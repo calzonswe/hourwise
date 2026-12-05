@@ -172,3 +172,15 @@ Asked for by the user after the live test: in 2026, December (in progress) had c
 - **Not colour alone.** The two have separate legend entries, the tooltip names the one that applies ("Paid extra (kr): 90"), and the screen-reader lines say "saved" or "paid … extra". This matters because red and green are hard to tell apart for about 1 in 12 men.
 - **Replaces** the year-view spec's "neutral (not red) below zero", chosen at first so that red/green colour blindness would not matter. The user prefers red for paying more, and the legend and tooltip words cover colour blindness.
 - Rejected: keeping negative bars below zero and lining up the kWh and kr zero lines (wastes half the chart height on the kWh side in most years).
+
+## 2026-12-05 — New name: Hourwise
+
+The app was forked from [dhogborg/off-peak](https://github.com/dhogborg/off-peak) and has since been largely rebuilt, so it gets its own name to tell it apart from the original.
+
+- **Name: Hourwise.** It says what the app answers: whether paying by the hour was the wise choice. Rejected: Timvis (Swedish "hour by hour"; less clear to non-Swedes), Spotcheck (too generic to find), Elkoll (sounds like any energy app). Nothing with "Tibber" in it: their trademark, and it could look official.
+- **Credit kept visible.** The About panel (English and Swedish) and the top of the README say it is based on Off-peak by David Högborg, with a link. The AGPL-3.0 license and the GitHub fork link stay.
+- **Renamed everywhere, not only on screen:** Docker image, container, service, app user, data volume (`hourwise-data`), server program, log line and Go module path (`github.com/calzonswe/hourwise/server`). Nothing was in production, so a clean break costs little; a half-renamed app would be confusing in logs and commands. The GitHub repository is renamed to `calzonswe/hourwise` by the owner (GitHub forwards the old address).
+- **The compose file has a fixed project name (`hourwise`)**, so container and network names no longer depend on the folder the code is cloned into.
+- **Old data volume is copied, not renamed.** Docker cannot rename a volume, and a new name means a new, empty volume. The README gives a one-time copy command that only reads `off-peak-data`, so the old copy stays as a fallback until the owner removes it.
+- **The browser's saved language choice moves to a new key (`hourwise.lang`)**, so it resets once. Rejected: reading the old key as a fallback (extra code for a one-time, harmless reset).
+- **Old specs and plans keep the name Off-peak:** they are a record of what was decided at the time.
