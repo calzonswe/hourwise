@@ -49,6 +49,25 @@ func (h *handlers) checkPassword(c *gin.Context) bool {
 	return false
 }
 
+// checkOrigin refuses a changing request whose Origin header names another
+// host than the one the request was sent to. This blocks DNS rebinding (a
+// foreign page that made its own name point at this server). Requests
+// without Origin (curl, scripts) pass. A reverse proxy must forward the
+// original Host header for this to work. On failure it has already written
+// the 403 answer.
+func (h *handlers) checkOrigin(c *gin.Context) bool {
+	origin := c.GetHeader("Origin")
+	if origin == "" {
+		return true
+	}
+	if u, err := url.Parse(origin); err == nil && u.Host != "" && strings.EqualFold(u.Host, c.Request.Host) {
+		return true
+	}
+	h.d.Log.Warnf("refused %s %s: Origin %q does not match Host %q", c.Request.Method, c.Request.URL.Path, origin, c.Request.Host)
+	c.JSON(http.StatusForbidden, apiError{Error: "bad_origin"})
+	return false
+}
+
 func (h *handlers) storageStatus() storageResponse {
 	resp := storageResponse{PasswordRequired: h.d.SettingsPassword != ""}
 	if h.d.Store == nil {
@@ -71,7 +90,7 @@ func (h *handlers) getStorage(c *gin.Context) {
 }
 
 func (h *handlers) putStorage(c *gin.Context) {
-	if !h.checkPassword(c) {
+	if !h.checkOrigin(c) || !h.checkPassword(c) {
 		return
 	}
 	if h.d.Store == nil {
@@ -116,7 +135,7 @@ func (h *handlers) putStorage(c *gin.Context) {
 }
 
 func (h *handlers) deleteStorageData(c *gin.Context) {
-	if !h.checkPassword(c) {
+	if !h.checkOrigin(c) || !h.checkPassword(c) {
 		return
 	}
 	if h.d.Store == nil {

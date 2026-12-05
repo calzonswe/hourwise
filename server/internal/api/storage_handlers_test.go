@@ -159,3 +159,39 @@ func TestNonASCIIPassword(t *testing.T) {
 		}
 	}
 }
+
+// DNS rebinding: a page from another site that resolves to this server sends
+// its own Origin. Changing requests from a foreign Origin are refused.
+func TestForeignOriginIsRefused(t *testing.T) {
+	passwordDelay = 0
+	_, _, d, _ := completeSetup(t)
+	d, st := withStore(t, d, false)
+	r := NewRouter(d)
+	do := func(method, path, origin string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, "http://offpeak.lan:3000"+path, strings.NewReader(`{"enabled":true}`))
+		req.Header.Set("Content-Type", "application/json")
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		return rec
+	}
+	for _, o := range []string{"http://evil.example:3000", "null", "::bad"} {
+		for _, m := range [][2]string{{"PUT", "/api/storage"}, {"DELETE", "/api/storage/data"}} {
+			rec := do(m[0], m[1], o)
+			if rec.Code != 403 || !strings.Contains(rec.Body.String(), `"bad_origin"`) {
+				t.Fatalf("%s %s from %q: %d %s", m[0], m[1], o, rec.Code, rec.Body.String())
+			}
+		}
+	}
+	if s, _ := st.Settings(); s.Enabled {
+		t.Fatal("foreign origin changed settings")
+	}
+	// Same origin (any letter case) and no Origin at all (curl) are fine.
+	for _, o := range []string{"http://offpeak.lan:3000", "http://OffPeak.lan:3000", ""} {
+		if rec := do("PUT", "/api/storage", o); rec.Code != 200 {
+			t.Fatalf("%q: %d %s", o, rec.Code, rec.Body.String())
+		}
+	}
+}

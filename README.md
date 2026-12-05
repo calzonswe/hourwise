@@ -132,6 +132,7 @@ Set `LOG_LEVEL=debug` in `.env` for more detail, then run `docker compose up -d`
 
 - Keep Off-peak on your home network or behind your reverse proxy with authentication. Anyone who can open the page can see your consumption.
 - **Do not expose it directly to the internet.** The settings password is a small safeguard for a home network, not a login: the 1 second delay after a wrong password only slows down guessing one attempt at a time. If you want access from outside, put it behind a reverse proxy with its own login.
+- **Reverse proxy:** it must pass on the original `Host` header (most do by default; in nginx: `proxy_set_header Host $host;`). The app refuses settings changes whose `Origin` (the address of the page sending it) does not match the `Host`, which protects against a trick called DNS rebinding. If switching storage in Settings fails behind a proxy, check this first.
 - Saved files are not encrypted.
 - The token stays on the server and is never sent to the browser or written to logs.
 
