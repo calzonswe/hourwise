@@ -45,6 +45,15 @@ export const en = {
     'Bars show how much you used each day. The lines compare the price you paid per kWh with what a monthly-average contract would have charged that day. When your line is below the other, hourly metering paid off that day.',
   'chart.daily.needsArea':
     'The day-by-day comparison appears once area data for this period is published.',
+  'chart.monthly.title': 'Month by month',
+  'chart.monthly.usage': 'Usage (kWh)',
+  'chart.monthly.saved': 'Saved (kr)',
+  'chart.monthly.noComparison': 'no comparison',
+  'chart.monthly.failed': "couldn't load",
+  'chart.monthly.explain':
+    'Bars show how much you used each month. The second bar shows what hourly metering saved (or cost extra) compared with a monthly-average contract that month. Tap a month to open it.',
+  'chart.monthly.summary':
+    'Best month: {month}, saved {amount}. {n} of {m} months saved money.',
   'chart.hourly.title': 'By hour of day',
   'chart.hourly.yours': 'Your usage (% per hour)',
   'chart.hourly.average': 'Average household (% per hour)',

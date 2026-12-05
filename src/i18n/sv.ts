@@ -47,6 +47,15 @@ export const sv: { [K in keyof typeof en]: string } = {
     'Staplarna visar hur mycket du använde varje dag. Linjerna jämför priset du betalade per kWh med vad ett avtal med månadsmedelpris hade kostat den dagen. När din linje ligger under den andra lönade sig timmätningen den dagen.',
   'chart.daily.needsArea':
     'Jämförelsen dag för dag visas när områdesdata för perioden har publicerats.',
+  'chart.monthly.title': 'Månad för månad',
+  'chart.monthly.usage': 'Förbrukning (kWh)',
+  'chart.monthly.saved': 'Sparat (kr)',
+  'chart.monthly.noComparison': 'ingen jämförelse',
+  'chart.monthly.failed': 'gick inte att hämta',
+  'chart.monthly.explain':
+    'Staplarna visar hur mycket du använde varje månad. Den andra stapeln visar vad timmätning sparade (eller kostade extra) jämfört med ett månadsmedelpris den månaden. Tryck på en månad för att öppna den.',
+  'chart.monthly.summary':
+    'Bästa månad: {month}, sparade {amount}. {n} av {m} månader sparade pengar.',
   'chart.hourly.title': 'Per timme på dygnet',
   'chart.hourly.yours': 'Din förbrukning (% per timme)',
   'chart.hourly.average': 'Snitthushåll (% per timme)',

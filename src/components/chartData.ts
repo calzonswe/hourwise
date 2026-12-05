@@ -2,7 +2,8 @@ import type { ChartData } from 'chart.js'
 import type { Day } from '../calc/types'
 import type { Summary } from '../calc/summary'
 import type { Lang, MessageKey } from '../i18n'
-import { formatDayLabel, formatPrice } from '../i18n/format'
+import type { MonthRow } from '../calc/year'
+import { formatDayLabel, formatKr, formatMonthName, formatPrice } from '../i18n/format'
 import type { ChartColors } from './chartColors'
 
 type T = (key: MessageKey, vars?: Record<string, string | number>) => string
@@ -111,3 +112,50 @@ export function hourlySummary(h: Summary['hourly'], t: T): string {
 
 /** Value for aria-describedby: the id when there is summary text, otherwise nothing. */
 export const describedBy = (summary: string, id: string): string | undefined => (summary ? id : undefined)
+
+/** Month-by-month chart: usage bars (kWh) and a second bar for what hourly metering saved (kr). */
+export function monthlyChartData(rows: MonthRow[], c: ChartColors, t: T, lang: Lang): Mixed {
+  const saved = rows.map((r) => finiteOrNull(r.difference))
+  return {
+    labels: rows.map((r) => formatMonthName(r.month, lang)),
+    datasets: [
+      {
+        type: 'bar' as const,
+        label: t('chart.monthly.usage'),
+        data: rows.map((r) => finiteOrNull(r.kwh)),
+        yAxisID: 'kwh',
+        backgroundColor: c.usage,
+        borderRadius: 4,
+      },
+      {
+        type: 'bar' as const,
+        label: t('chart.monthly.saved'),
+        data: saved,
+        yAxisID: 'kr',
+        // Green when hourly metering saved money, blue (neutral, not red) when it cost extra.
+        backgroundColor: saved.map((v) => (v !== null && v < 0 ? c.line1 : c.line3)),
+        borderRadius: 4,
+      },
+    ],
+  }
+}
+
+/** Extra tooltip line for months without a figure, or null when the row has one. */
+export function monthlyRowNote(r: MonthRow, t: T): string | null {
+  if (r.status === 'loading' || r.status === 'not-started') return t('state.loading')
+  if (r.status === 'failed') return t('chart.monthly.failed')
+  return finiteOrNull(r.difference) === null ? t('chart.monthly.noComparison') : null
+}
+
+/** One-sentence text alternative for the monthly chart, or null when no month has a comparison. */
+export function monthlySummary(rows: MonthRow[], t: T, lang: Lang): string | null {
+  const compared = rows.filter((r) => finiteOrNull(r.difference) !== null)
+  if (compared.length === 0) return null
+  const best = compared.reduce((a, b) => ((b.difference as number) > (a.difference as number) ? b : a))
+  return t('chart.monthly.summary', {
+    month: formatMonthName(best.month, lang),
+    amount: formatKr(best.difference as number, lang),
+    n: compared.filter((r) => (r.difference as number) > 0).length,
+    m: compared.length,
+  })
+}

@@ -32,6 +32,10 @@ export const formatMonthShort = (ym: string, lang: Lang) =>
     monthDate(ym)
   )
 
+/** "Aug" (en) / "aug." (sv): the short month name only, for chart axes. */
+export const formatMonthName = (ym: string, lang: Lang) =>
+  new Intl.DateTimeFormat(locale(lang), { month: 'short', timeZone: 'UTC' }).format(monthDate(ym))
+
 /** "1–4 Dec" for the first `days` days of month `ym`. */
 export function formatSoFar(ym: string, days: number, lang: Lang): string {
   const month = new Intl.DateTimeFormat(locale(lang), { month: 'short', timeZone: 'UTC' }).format(

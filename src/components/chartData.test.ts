@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { dailyChartData, dailySummary, describedBy, hourlyChartData, hourlySummary } from './chartData'
+import { dailyChartData, dailySummary, describedBy, hourlyChartData, hourlySummary, monthlyChartData, monthlyRowNote, monthlySummary } from './chartData'
+import type { MonthRow } from '../calc/year'
 import { translate } from '../i18n'
 import type { Day } from '../calc/types'
 
@@ -84,4 +85,44 @@ test('hourlySummary: peak hours, skips household part when no profile', () => {
 test('describedBy: only links a description when there is text', () => {
   expect(describedBy('', 'x')).toBeUndefined()
   expect(describedBy('Some text', 'x')).toBe('x')
+})
+
+const rows: MonthRow[] = [
+  { month: '2026-01', status: 'ready', kwh: 500, cost: 900, difference: 120 },
+  { month: '2026-02', status: 'ready', kwh: 400, cost: 800, difference: -30 },
+  { month: '2026-03', status: 'ready', kwh: 300, cost: 500, difference: null },
+  { month: '2026-04', status: 'failed', kwh: null, cost: null, difference: null },
+]
+
+test('monthly: usage bars and saved bars coloured by sign, null for no comparison', () => {
+  const d = monthlyChartData(rows, colors, t, 'en')
+  expect(d.labels).toEqual(['Jan', 'Feb', 'Mar', 'Apr'])
+  expect(d.datasets.map((s) => s.label)).toEqual(['Usage (kWh)', 'Saved (kr)'])
+  expect(d.datasets[0].data).toEqual([500, 400, 300, null])
+  expect(d.datasets[1].data).toEqual([120, -30, null, null])
+  expect((d.datasets[1] as unknown as { yAxisID: string }).yAxisID).toBe('kr')
+  expect((d.datasets[1] as unknown as { backgroundColor: string[] }).backgroundColor.slice(0, 2)).toEqual(['c', 'a'])
+})
+
+test('monthly: Swedish month labels', () => {
+  expect(monthlyChartData(rows, colors, t, 'sv').labels?.[0]).toBe('jan.')
+})
+
+test('monthly summary: best month and count, English and Swedish', () => {
+  expect(monthlySummary(rows, t, 'en')).toBe('Best month: Jan, saved 120 kr. 1 of 2 months saved money.')
+  const tsv = (k: Parameters<typeof translate>[1], v?: Record<string, string | number>) => translate('sv', k, v)
+  expect(monthlySummary(rows, tsv, 'sv')).toBe('Bästa månad: jan., sparade 120 kr. 1 av 2 månader sparade pengar.')
+})
+
+test('monthly summary: null when no row has a difference', () => {
+  expect(monthlySummary(rows.slice(2), t, 'en')).toBeNull()
+  expect(monthlySummary([], t, 'en')).toBeNull()
+})
+
+test('monthly tooltip text per status', () => {
+  expect(monthlyRowNote(rows[0], t)).toBeNull()
+  expect(monthlyRowNote(rows[2], t)).toBe('no comparison')
+  expect(monthlyRowNote(rows[3], t)).toBe("couldn't load")
+  expect(monthlyRowNote({ ...rows[3], status: 'loading' }, t)).toBe('Loading your data…')
+  expect(monthlyRowNote({ ...rows[3], status: 'not-started' }, t)).toBe('Loading your data…')
 })
