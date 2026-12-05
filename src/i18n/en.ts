@@ -61,6 +61,8 @@ export const en = {
   'chart.monthly.rowNone': '{month}: {kwh}, no comparison',
   'chart.monthly.rowSaved': '{month}: {kwh}, saved {amount}',
   'chart.monthly.rowPaid': '{month}: {kwh}, paid {amount} extra',
+  'chart.monthly.summaryPaid':
+    'Best month: {month}, paid {amount} extra. {n} of {m} months saved money.',
   'chart.hourly.title': 'By hour of day',
   'chart.hourly.yours': 'Your usage (% per hour)',
   'chart.hourly.average': 'Average household (% per hour)',

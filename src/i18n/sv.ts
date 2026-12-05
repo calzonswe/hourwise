@@ -63,6 +63,8 @@ export const sv: { [K in keyof typeof en]: string } = {
   'chart.monthly.rowNone': '{month}: {kwh}, ingen jämförelse',
   'chart.monthly.rowSaved': '{month}: {kwh}, sparade {amount}',
   'chart.monthly.rowPaid': '{month}: {kwh}, betalade {amount} extra',
+  'chart.monthly.summaryPaid':
+    'Bästa månad: {month}, betalade {amount} extra. {n} av {m} månader sparade pengar.',
   'chart.hourly.title': 'Per timme på dygnet',
   'chart.hourly.yours': 'Din förbrukning (% per timme)',
   'chart.hourly.average': 'Snitthushåll (% per timme)',

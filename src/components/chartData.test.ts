@@ -150,3 +150,13 @@ test('monthly row lines for screen readers, English and Swedish', () => {
   expect(sv[2]).toMatch(/ingen jämförelse$/)
   expect(sv[3]).toMatch(/gick inte att hämta$/)
 })
+
+test('monthly summary: when every month cost extra, says paid extra with a positive amount', () => {
+  const bad: MonthRow[] = [
+    { month: '2026-02', status: 'ready', kwh: 10, cost: 1, difference: -80 },
+    { month: '2026-03', status: 'ready', kwh: 10, cost: 1, difference: -30 },
+  ]
+  expect(monthlySummary(bad, t, 'en')).toBe('Best month: Mar, paid 30 kr extra. 0 of 2 months saved money.')
+  const tsv = (k: Parameters<typeof translate>[1], v?: Record<string, string | number>) => translate('sv', k, v)
+  expect(monthlySummary(bad, tsv, 'sv')).toBe('Bästa månad: mars, betalade 30 kr extra. 0 av 2 månader sparade pengar.')
+})

@@ -152,9 +152,10 @@ export function monthlySummary(rows: MonthRow[], t: T, lang: Lang): string | nul
   const compared = rows.filter((r) => finiteOrNull(r.difference) !== null)
   if (compared.length === 0) return null
   const best = compared.reduce((a, b) => ((b.difference as number) > (a.difference as number) ? b : a))
-  return t('chart.monthly.summary', {
+  const diff = best.difference as number
+  return t(diff >= 0 ? 'chart.monthly.summary' : 'chart.monthly.summaryPaid', {
     month: formatMonthName(best.month, lang),
-    amount: formatKr(best.difference as number, lang),
+    amount: formatKr(Math.abs(diff), lang),
     n: compared.filter((r) => (r.difference as number) >= 0).length,
     m: compared.length,
   })
