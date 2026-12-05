@@ -29,6 +29,9 @@
     "prettier": "^3",
     "typescript": "^5",
     "vite": "^7",
-    "vitest": "^3"
+    "vitest": "^4.1.12"
+  },
+  "resolutions": {
+    "vitest/vite": "^7"
   }
 }
