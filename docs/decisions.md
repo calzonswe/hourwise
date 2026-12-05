@@ -64,3 +64,9 @@ The verdict and all other numbers are unchanged (their golden file did not chang
 - The eSett request stops at the start of today (Stockholm); it never asks for future data.
 - Identical simultaneous requests share one upstream fetch (small in-house guard, no new dependency).
 - Tibber GraphQL error messages are not logged, only their code, because a server can echo our input (including the token) in the message.
+
+## 2026-12-05 — Base images pinned by tag, not digest
+
+- The Dockerfile uses `node:24-alpine`, `golang:1.25-alpine` and `alpine:3.22` (tags, not digests).
+- Why: for a home server the small drift in base-image patch releases is accepted, and it keeps rebuilds picking up security fixes. What goes into the app itself is frozen by `yarn.lock` and `go.sum`.
+- Rejected: pinning by digest (reproducible, but needs manual bumps to get security fixes and adds upkeep).

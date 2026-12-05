@@ -14,4 +14,4 @@ tidy:
 build:
 	$(DOCKER_GO) go build -o bin/offpeak .
 fmt:
-	$(DOCKER_GO) gofmt -l main.go internal
+	$(DOCKER_GO) gofmt -l main.go internal cmd

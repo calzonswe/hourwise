@@ -7,6 +7,7 @@ services:
     image: off-peak:local
     container_name: off-peak
     restart: unless-stopped
+    stop_grace_period: 15s
     env_file: .env
     ports:
       - '${HOST_PORT:-3000}:8080'
