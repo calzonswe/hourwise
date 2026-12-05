@@ -37,6 +37,8 @@ test('top bar switches period and language, hides home picker for one home', asy
       view={{ home: 'h1', period: { kind: 'month', month: '2026-11' } }}
       maxMonth="2026-12"
       maxYear="2026"
+      maxDay="2026-12-04"
+      maxWeek="2026-W49"
       yearEmpty={false}
       onViewChange={onViewChange}
       onOpenAbout={() => {}}
@@ -62,6 +64,8 @@ test('home picker appears with several homes', async () => {
       view={{ home: 'h1', period: { kind: 'last32' } }}
       maxMonth="2026-12"
       maxYear="2026"
+      maxDay="2026-12-04"
+      maxWeek="2026-W49"
       yearEmpty={false}
       onViewChange={onViewChange}
       onOpenAbout={() => {}}
@@ -80,6 +84,8 @@ const phoneBar = (onViewChange = vi.fn()) =>
       view={{ home: 'h1', period: { kind: 'month', month: '2026-11' } }}
       maxMonth="2026-12"
       maxYear="2026"
+      maxDay="2026-12-04"
+      maxWeek="2026-W49"
       yearEmpty={false}
       onViewChange={onViewChange}
       onOpenAbout={() => {}}
@@ -137,6 +143,8 @@ test('top bar header carries the inert attribute when inert', () => {
     view: { home: 'h1', period: { kind: 'month' as const, month: '2026-11' } },
     maxMonth: '2026-12',
     maxYear: '2026',
+    maxDay: '2026-12-04',
+    maxWeek: '2026-W49',
     yearEmpty: false,
     onViewChange: () => {},
     onOpenAbout: () => {},
@@ -188,6 +196,8 @@ test('settings button opens the settings panel', async () => {
       view={{ home: 'h1', period: { kind: 'month', month: '2026-11' } }}
       maxMonth="2026-12"
       maxYear="2026"
+      maxDay="2026-12-04"
+      maxWeek="2026-W49"
       yearEmpty={false}
       onViewChange={() => {}}
       onOpenAbout={() => {}}
@@ -207,6 +217,8 @@ const yearBar = (period: { kind: 'month'; month: string } | { kind: 'year'; year
       view={{ home: 'h1', period }}
       maxMonth="2026-12"
       maxYear="2026"
+      maxDay="2026-12-04"
+      maxWeek="2026-W49"
       yearEmpty={extra.yearEmpty ?? false}
       onViewChange={onViewChange}
       onOpenAbout={() => {}}
@@ -264,4 +276,45 @@ test('year ArrowLeft is ignored when previous is disabled', () => {
   wrap(<YearNav year="2026" maxYear="2026" prevDisabled onChange={onChange} />)
   fireEvent.keyDown(window, { key: 'ArrowLeft' })
   expect(onChange).not.toHaveBeenCalled()
+})
+
+const baseBar = {
+  homes: [], homeId: null, maxMonth: '2026-12', maxYear: '2026', maxDay: '2026-12-04', maxWeek: '2026-W49',
+  yearEmpty: false, onOpenAbout: () => {}, onOpenSettings: () => {},
+}
+
+test('tabs in order: Day, Week, Month, Year, Last 32 days', () => {
+  wrap(<TopBar {...baseBar} view={{ home: null, period: { kind: 'month', month: '2026-11' } }} onViewChange={vi.fn()} />)
+  const names = screen.getAllByRole('button').map((b) => b.textContent)
+  const tabs = names.filter((n) => ['Day', 'Week', 'Month', 'Year', 'Last 32 days'].includes(n ?? ''))
+  expect(tabs).toEqual(['Day', 'Week', 'Month', 'Year', 'Last 32 days'])
+})
+
+test('Day opens yesterday and Week the current week', async () => {
+  const onViewChange = vi.fn()
+  wrap(<TopBar {...baseBar} view={{ home: null, period: { kind: 'month', month: '2026-11' } }} onViewChange={onViewChange} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Day' }))
+  expect(onViewChange).toHaveBeenLastCalledWith({ home: null, period: { kind: 'day', day: '2026-12-04' } })
+  await userEvent.click(screen.getByRole('button', { name: 'Week' }))
+  expect(onViewChange).toHaveBeenLastCalledWith({ home: null, period: { kind: 'week', week: '2026-W49' } })
+})
+
+test('day arrows step one day and stop at yesterday', async () => {
+  const onViewChange = vi.fn()
+  wrap(<TopBar {...baseBar} view={{ home: null, period: { kind: 'day', day: '2026-12-04' } }} onViewChange={onViewChange} />)
+  expect(screen.getByText('Friday 4 December 2026')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Previous day' }))
+  expect(onViewChange).toHaveBeenLastCalledWith({ home: null, period: { kind: 'day', day: '2026-12-03' } })
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  expect(onViewChange).toHaveBeenCalledTimes(1)
+})
+
+test('week arrows step one week, stop at the current week and say "so far"', async () => {
+  const onViewChange = vi.fn()
+  wrap(<TopBar {...baseBar} view={{ home: null, period: { kind: 'week', week: '2026-W49' } }} onViewChange={onViewChange} />)
+  expect(screen.getByText('Week 49 so far (30 Nov – 4 Dec)')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled()
+  fireEvent.keyDown(window, { key: 'ArrowLeft' })
+  expect(onViewChange).toHaveBeenLastCalledWith({ home: null, period: { kind: 'week', week: '2026-W48' } })
 })

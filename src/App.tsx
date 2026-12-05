@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getHomes, getStatus, toApiError } from './api/client'
 import type { ApiError, ApiHome, ApiStatus } from './api/types'
+import { currentWeek, yesterdayKey } from './calc/calendar'
 import { summarize } from './calc/summary'
 import { summarizeYear, type YearSummary } from './calc/year'
 import { AboutPanel } from './components/AboutPanel'
@@ -15,9 +16,10 @@ import { Sidebar } from './components/Sidebar'
 import { EmptyView, ErrorView, LoadingView } from './components/StateViews'
 import { TopBar } from './components/TopBar'
 import { savedNote } from './components/storageText'
+import { weekHeader } from './components/periodLabels'
 import { verdictText } from './components/verdictText'
 import { useI18n, type Lang } from './i18n'
-import { formatDayLabel, formatMonth, formatMonthList, formatMonthRuns, formatSoFar } from './i18n/format'
+import { formatDayLabel, formatDayLong, formatMonth, formatMonthList, formatMonthRuns, formatSoFar } from './i18n/format'
 import { usePeriodData } from './state/usePeriodData'
 import { useYearData } from './state/useYearData'
 import { stockholmMonth, stockholmYear, useViewState } from './state/viewState'
@@ -91,7 +93,11 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
       ? formatMonth(view.period.month, lang)
       : view.period.kind === 'year'
         ? view.period.year
-        : t('period.last32')
+        : view.period.kind === 'day'
+          ? formatDayLong(view.period.day, lang)
+          : view.period.kind === 'week'
+            ? weekHeader(view.period.week, yesterdayKey(now()), t, lang)
+            : t('period.last32')
   let announcement = ''
   if (ys && yearSel) {
     // Once per load, not per month; then a "done" line: verdict, empty or failed.
@@ -185,6 +191,8 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
         view={view}
         maxMonth={maxMonth}
         maxYear={stockholmYear(now())}
+        maxDay={yesterdayKey(now())}
+        maxWeek={currentWeek(now())}
         yearEmpty={yearEmpty}
         onViewChange={setView}
         onOpenAbout={openAbout}
