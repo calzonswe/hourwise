@@ -42,6 +42,8 @@ type periodResponse struct {
 	Prices           []series.Price       `json:"prices"`
 	Profile          []series.Profile     `json:"profile"`
 	ProfileAvailable bool                 `json:"profileAvailable"`
+	// ProfileCorrections lists eSett values replaced by SmoothSpikes.
+	ProfileCorrections []series.Correction `json:"profileCorrections"`
 	Gaps             []string             `json:"gaps"`
 }
 
@@ -169,10 +171,18 @@ func (h *handlers) buildPeriod(ctx context.Context, home tibber.Home, p period.P
 	if err := ctx.Err(); err != nil {
 		return periodResponse{}, err
 	}
+	consumption = series.Within(consumption, func(x series.Consumption) time.Time { return x.Start }, p.From, p.To)
+	prices = series.Within(prices, func(x series.Price) time.Time { return x.Start }, p.From, p.To)
 
 	profile, profileStep, profileAvailable := h.loadProfile(ctx, home, p)
 	if err := ctx.Err(); err != nil {
 		return periodResponse{}, err
+	}
+	// Obvious publishing errors in the eSett profile are smoothed and every
+	// change is reported, so the UI can say so (transparency).
+	profile, corrections := series.SmoothSpikes(profile, period.Stockholm)
+	for _, c := range corrections {
+		h.d.Log.Infof("esett profile spike smoothed for %s at %s: %.3f -> %.3f", home.GridArea, c.Start.Format(time.RFC3339), c.Original, c.Replacement)
 	}
 
 	aligned, err := series.Align(consumption, res.Step(), prices, res.Step(), profile, profileStep)
@@ -193,6 +203,7 @@ func (h *handlers) buildPeriod(ctx context.Context, home tibber.Home, p period.P
 		Prices:           nonNil(aligned.Prices),
 		Profile:          nonNil(aligned.Profile),
 		ProfileAvailable: profileAvailable,
+		ProfileCorrections: corrections,
 		Gaps:             nonNil(gaps),
 	}, nil
 }

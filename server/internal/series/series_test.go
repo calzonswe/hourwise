@@ -96,3 +96,53 @@ func TestResolutionName(t *testing.T) {
 		t.Fatal("wrong names")
 	}
 }
+
+// Seen live: eSett published one quarter-hour of 800.9 for grid area VBG on
+// 2026-11-30 00:00 where its neighbours were about 5.5.
+func TestSmoothSpikesReplacesObviousErrors(t *testing.T) {
+	loc, _ := time.LoadLocation("Europe/Stockholm")
+	start := time.Date(2026, 11, 30, 0, 0, 0, 0, loc)
+	var pr []Profile
+	for i := 0; i < 96; i++ {
+		pr = append(pr, Profile{Start: start.Add(time.Duration(i) * 15 * time.Minute), Value: 5 + float64(i%8)*0.1})
+	}
+	pr[0].Value = 800.92192
+	pr[50].Value = 900 // a second spike the same day, mid-day
+
+	got, fixes := SmoothSpikes(pr, loc)
+	if len(fixes) != 2 {
+		t.Fatalf("fixes = %+v", fixes)
+	}
+	// First point has no left neighbour: use the right one.
+	if fixes[0].Original != 800.92192 || !fixes[0].Start.Equal(start) || got[0].Value != pr[1].Value || fixes[0].Replacement != pr[1].Value {
+		t.Fatalf("fix 0 = %+v, value %v", fixes[0], got[0].Value)
+	}
+	if want := (pr[49].Value + pr[51].Value) / 2; got[50].Value != want || fixes[1].Replacement != want {
+		t.Fatalf("fix 1 = %+v, value %v, want %v", fixes[1], got[50].Value, want)
+	}
+	if pr[0].Value != 800.92192 {
+		t.Fatal("input slice was modified")
+	}
+}
+
+func TestSmoothSpikesLeavesNormalDataAlone(t *testing.T) {
+	loc, _ := time.LoadLocation("Europe/Stockholm")
+	start := time.Date(2026, 11, 30, 0, 0, 0, 0, loc)
+	var pr []Profile
+	for i := 0; i < 24; i++ {
+		// A real evening peak is about 1.5x the night; that is not an error.
+		v := 19.0
+		if i >= 16 && i <= 19 {
+			v = 29
+		}
+		pr = append(pr, Profile{Start: start.Add(time.Duration(i) * time.Hour), Value: v})
+	}
+	// Zero-filled (not yet published) days must not trip anything either.
+	for i := 0; i < 24; i++ {
+		pr = append(pr, Profile{Start: start.Add(time.Duration(24+i) * time.Hour), Value: 0})
+	}
+	got, fixes := SmoothSpikes(pr, loc)
+	if len(fixes) != 0 || len(got) != len(pr) {
+		t.Fatalf("fixes = %+v", fixes)
+	}
+}

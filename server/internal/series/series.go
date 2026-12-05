@@ -4,6 +4,7 @@ package series
 
 import (
 	"fmt"
+	"sort"
 	"time"
 )
 
@@ -171,4 +172,82 @@ func ResolutionName(step time.Duration) string {
 		return "PT15M"
 	}
 	return "PT1H"
+}
+
+// Correction records one profile value that SmoothSpikes replaced, so the
+// app can tell the user exactly what was changed.
+type Correction struct {
+	Start       time.Time `json:"start"`
+	Original    float64   `json:"original"`
+	Replacement float64   `json:"replacement"`
+}
+
+// spikeFactor: a value this many times the median of its own day is treated
+// as a publishing error. Real household load varies about 1.5x within a day;
+// the error seen live was about 150x.
+const spikeFactor = 5
+
+// SmoothSpikes replaces obvious errors in a load profile: values above
+// spikeFactor times the median of the same day (in loc). Each is replaced by
+// the average of its nearest normal neighbours (one side if at an edge). The
+// input is not modified. Zero (not yet published) days are left alone.
+func SmoothSpikes(pr []Profile, loc *time.Location) ([]Profile, []Correction) {
+	byDay := map[string][]float64{}
+	for _, x := range pr {
+		if x.Value > 0 {
+			d := x.Start.In(loc).Format("2006-01-02")
+			byDay[d] = append(byDay[d], x.Value)
+		}
+	}
+	median := map[string]float64{}
+	for d, v := range byDay {
+		s := append([]float64(nil), v...)
+		sort.Float64s(s)
+		median[d] = s[len(s)/2]
+	}
+	spike := make([]bool, len(pr))
+	for i, x := range pr {
+		m := median[x.Start.In(loc).Format("2006-01-02")]
+		spike[i] = m > 0 && x.Value > spikeFactor*m
+	}
+
+	out := append([]Profile(nil), pr...)
+	fixes := []Correction{}
+	for i := range pr {
+		if !spike[i] {
+			continue
+		}
+		var sum float64
+		var n int
+		for j := i - 1; j >= 0; j-- {
+			if !spike[j] {
+				sum, n = sum+pr[j].Value, n+1
+				break
+			}
+		}
+		for j := i + 1; j < len(pr); j++ {
+			if !spike[j] {
+				sum, n = sum+pr[j].Value, n+1
+				break
+			}
+		}
+		if n == 0 {
+			continue
+		}
+		out[i].Value = sum / float64(n)
+		fixes = append(fixes, Correction{Start: pr[i].Start, Original: pr[i].Value, Replacement: out[i].Value})
+	}
+	return out, fixes
+}
+
+// Within keeps the items whose start lies in [from, to). Tibber returns its
+// earliest data when asked for a period before the account's history.
+func Within[T any](items []T, start func(T) time.Time, from, to time.Time) []T {
+	out := make([]T, 0, len(items))
+	for _, x := range items {
+		if s := start(x); !s.Before(from) && s.Before(to) {
+			out = append(out, x)
+		}
+	}
+	return out
 }

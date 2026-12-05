@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -10,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/calzonswe/off-peak/server/internal/esett"
 	"github.com/calzonswe/off-peak/server/internal/period"
+	"github.com/calzonswe/off-peak/server/internal/series"
 	"github.com/calzonswe/off-peak/server/internal/tibber"
 )
 
@@ -271,5 +274,64 @@ func TestConcurrentIdenticalRequestsFetchOnce(t *testing.T) {
 	}
 	if ft.homesCalls != 1 {
 		t.Fatalf("Tibber homes called %d times, want 1", ft.homesCalls)
+	}
+}
+
+// Seen live: for a month before the account's first data, Tibber returns its
+// earliest data instead (Aug 2021 for a January 2021 request).
+func TestDataOutsidePeriodIsDropped(t *testing.T) {
+	ft, fe, d, _ := setupClock(t)
+	fe.err = esett.ErrNotPublished
+	aug := time.Date(2021, 8, 10, 0, 0, 0, 0, period.Stockholm)
+	for i := 0; i < 48; i++ {
+		ts := aug.Add(time.Duration(i) * time.Hour)
+		ft.consumption = append(ft.consumption, series.Consumption{Start: ts, KWh: fp(1), Cost: fp(1)})
+		ft.prices = append(ft.prices, series.Price{Start: ts, Total: 1})
+	}
+	rec := get(t, NewRouter(d), "/api/period?home=h1&month=2021-01")
+	var resp struct {
+		Consumption []json.RawMessage `json:"consumption"`
+		Prices      []json.RawMessage `json:"prices"`
+		Gaps        []string          `json:"gaps"`
+	}
+	decode(t, rec.Body.String(), &resp)
+	if rec.Code != 200 || len(resp.Consumption) != 0 || len(resp.Prices) != 0 || len(resp.Gaps) != 31 {
+		t.Fatalf("%d consumption=%d prices=%d gaps=%d", rec.Code, len(resp.Consumption), len(resp.Prices), len(resp.Gaps))
+	}
+}
+
+// Transparency: every smoothed profile value is reported with its time and
+// both values, so the UI can say what was changed.
+func TestProfileCorrectionsAreReported(t *testing.T) {
+	_, fe, d, _ := completeSetup(t)
+	fe.generate, fe.profile = false, nil
+	start := time.Date(2026, 11, 1, 0, 0, 0, 0, period.Stockholm)
+	for i := 0; i < 720; i++ {
+		fe.profile = append(fe.profile, series.Profile{Start: start.Add(time.Duration(i) * time.Hour), Value: 20})
+	}
+	fe.profile[29*24].Value = 818 // 2026-11-30 00:00
+	rec := get(t, NewRouter(d), novPath)
+	var resp struct {
+		Profile []struct {
+			Value float64 `json:"value"`
+		} `json:"profile"`
+		ProfileCorrections []struct {
+			Start       time.Time `json:"start"`
+			Original    float64   `json:"original"`
+			Replacement float64   `json:"replacement"`
+		} `json:"profileCorrections"`
+	}
+	decode(t, rec.Body.String(), &resp)
+	if len(resp.ProfileCorrections) != 1 || resp.ProfileCorrections[0].Original != 818 || resp.ProfileCorrections[0].Replacement != 20 ||
+		!resp.ProfileCorrections[0].Start.Equal(start.Add(29*24*time.Hour)) {
+		t.Fatalf("corrections = %+v", resp.ProfileCorrections)
+	}
+	if resp.Profile[29*24].Value != 20 {
+		t.Fatalf("profile value = %v", resp.Profile[29*24].Value)
+	}
+	// A normal month reports an empty list, not null.
+	_, _, d2, _ := completeSetup(t)
+	if body := get(t, NewRouter(d2), novPath).Body.String(); !strings.Contains(body, `"profileCorrections":[]`) {
+		t.Fatalf("missing empty list: %s", body[:200])
 	}
 }
