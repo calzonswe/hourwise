@@ -1,0 +1,24 @@
+# Verification only: the app wired to fake Tibber/eSett data. Not for real use.
+services:
+  fakeapis:
+    image: golang:1.25-alpine
+    working_dir: /src
+    volumes:
+      - ./server:/src:ro
+    environment:
+      GOCACHE: /tmp/gocache
+      GOMODCACHE: /tmp/gomod
+      GOFLAGS: -buildvcs=false
+    command: ['go', 'run', './cmd/fakeapis']
+
+  offpeak:
+    build: .
+    environment:
+      TIBBER_TOKEN: fake-token-for-verification
+      TIBBER_ENDPOINT: http://fakeapis:9000/gql
+      ESETT_ENDPOINT: http://fakeapis:9000
+      LOG_LEVEL: debug
+    ports:
+      - '3001:8080'
+    depends_on:
+      - fakeapis
