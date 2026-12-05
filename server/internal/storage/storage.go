@@ -204,14 +204,16 @@ func (s *Store) WriteMonth(m Month) error {
 	return s.writeAtomic(p, b)
 }
 
-// writeAtomic writes to p.tmp, flushes it, renames it over p and flushes the
-// folder, so a reader sees either the old or the new file.
+// removeTmp deletes an unfinished temporary file; a failure is only logged,
+// because leftover .tmp files are cleaned up at the next start.
 func (s *Store) removeTmp(tmp string) {
 	if err := os.Remove(tmp); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		s.log.Warnf("could not remove unfinished file %s (it is removed at the next start): %v", tmp, err)
 	}
 }
 
+// writeAtomic writes to p.tmp, flushes it, renames it over p and flushes the
+// folder, so a reader sees either the old or the new file.
 func (s *Store) writeAtomic(p string, b []byte) error {
 	tmp := p + ".tmp"
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
