@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Hourwise tab icon: a white "H" on the app's accent blue. Drawn with shapes, so it needs no font. -->
+  <rect width="64" height="64" rx="14" fill="#0060c0"/>
+  <rect x="16" y="14" width="9" height="36" rx="2" fill="#fff"/>
+  <rect x="39" y="14" width="9" height="36" rx="2" fill="#fff"/>
+  <rect x="16" y="28" width="32" height="8" rx="2" fill="#fff"/>
+</svg>
