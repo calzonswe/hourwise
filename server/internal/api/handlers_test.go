@@ -338,3 +338,23 @@ func TestFetchOncePanicDoesNotStickKey(t *testing.T) {
 		t.Fatalf("second request stuck or failed: %q %v", b, err)
 	}
 }
+
+func TestPeriodHasLiveSource(t *testing.T) {
+	_, _, d := setup(t)
+	body := get(t, NewRouter(d), "/api/period?home=h1&month=2026-11").Body.String()
+	if !strings.Contains(body, `"source":{"kind":"live"}`) {
+		t.Fatalf("no live source: %s", body[:200])
+	}
+}
+
+func TestNegativeTTLIsNotCached(t *testing.T) {
+	_, _, d := setup(t)
+	h := &handlers{d: d}
+	calls := 0
+	build := func() ([]byte, time.Duration, error) { calls++; return []byte("x"), noCache, nil }
+	h.fetchOnce(context.Background(), "k", build)
+	h.fetchOnce(context.Background(), "k", build)
+	if calls != 2 {
+		t.Fatalf("built %d times, want 2", calls)
+	}
+}

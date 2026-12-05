@@ -11,6 +11,7 @@ import (
 
 	"github.com/calzonswe/off-peak/server/internal/cache"
 	"github.com/calzonswe/off-peak/server/internal/series"
+	"github.com/calzonswe/off-peak/server/internal/storage"
 	"github.com/calzonswe/off-peak/server/internal/tibber"
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
@@ -39,6 +40,9 @@ type Deps struct {
 	Resolution      tibber.Resolution
 	StaticDir       string
 	Version         string
+	// Store is nil when local storage is unavailable.
+	Store            *storage.Store
+	SettingsPassword string
 }
 
 type apiError struct {
@@ -46,8 +50,10 @@ type apiError struct {
 	Message string `json:"message,omitempty"`
 }
 
-// NewRouter builds the HTTP handler.
-func NewRouter(d Deps) http.Handler {
+// NewRouter builds the HTTP handler. It is shorthand for New(d).Handler().
+func NewRouter(d Deps) http.Handler { return New(d).Handler() }
+
+func newRouter(h *handlers) http.Handler {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(gin.Recovery())
@@ -57,12 +63,11 @@ func NewRouter(d Deps) http.Handler {
 		c.Next()
 	})
 
-	h := &handlers{d: d}
 	r.GET("/healthz", func(c *gin.Context) { c.String(http.StatusOK, "OK") })
 	r.GET("/api/status", h.status)
 	r.GET("/api/homes", h.homes)
 	r.GET("/api/period", h.period)
-	r.NoRoute(func(c *gin.Context) { serveStatic(c, d.StaticDir) })
+	r.NoRoute(func(c *gin.Context) { serveStatic(c, h.d.StaticDir) })
 	return r
 }
 

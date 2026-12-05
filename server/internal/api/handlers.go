@@ -10,6 +10,7 @@ import (
 
 	"github.com/calzonswe/off-peak/server/internal/period"
 	"github.com/calzonswe/off-peak/server/internal/series"
+	"github.com/calzonswe/off-peak/server/internal/storage"
 	"github.com/calzonswe/off-peak/server/internal/tibber"
 	"github.com/gin-gonic/gin"
 )
@@ -19,6 +20,9 @@ const jsonContentType = "application/json; charset=utf-8"
 type handlers struct {
 	d      Deps
 	flight flight
+
+	stMu sync.Mutex // guards st
+	st   storage.Settings
 }
 
 type statusResponse struct {
@@ -45,7 +49,20 @@ type periodResponse struct {
 	// ProfileCorrections lists eSett values replaced by SmoothSpikes.
 	ProfileCorrections []series.Correction `json:"profileCorrections"`
 	Gaps               []string            `json:"gaps"`
+	Source             source              `json:"source"`
 }
+
+// source tells the browser where a period came from: "live" (just fetched),
+// "saved-settled" (a finished month read from disk) or "saved" (a fallback
+// from disk because live data was unavailable).
+type source struct {
+	Kind    string     `json:"kind"`
+	SavedAt *time.Time `json:"savedAt,omitempty"`
+	Reason  string     `json:"reason,omitempty"`
+}
+
+// noCache is a TTL for build results that must not be cached (saved fallbacks).
+const noCache = -1 * time.Second
 
 func (h *handlers) status(c *gin.Context) {
 	resp := statusResponse{TokenConfigured: h.d.TokenConfigured, Version: h.d.Version}
@@ -205,6 +222,7 @@ func (h *handlers) buildPeriod(ctx context.Context, home tibber.Home, p period.P
 		ProfileAvailable:   profileAvailable,
 		ProfileCorrections: corrections,
 		Gaps:               nonNil(gaps),
+		Source:             source{Kind: "live"},
 	}, nil
 }
 
@@ -267,7 +285,7 @@ func (h *handlers) fetchOnce(ctx context.Context, key string, build func() ([]by
 			return b, nil
 		}
 		b, ttl, err := build()
-		if err == nil {
+		if err == nil && ttl >= 0 {
 			h.d.Cache.Set(key, b, ttl)
 		}
 		return b, err
