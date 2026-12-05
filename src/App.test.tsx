@@ -265,22 +265,45 @@ test('the current year has a "so far" caption and stops at the current month', a
   await waitFor(() => expect(calls).toHaveLength(11))
 })
 
-test('while a year loads, the status line names the month being fetched', async () => {
+test('the status line says "Loading 2024…" once while the year loads, then the verdict', async () => {
   window.history.replaceState(null, '', '/?year=2024')
+  const pending: Record<string, (r: Response) => void> = {}
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
-      const path = url.split('?')[0]
-      if (path === '/api/period') return new Promise<Response>(() => {})
+      const [path, query] = url.split('?')
+      if (path === '/api/period') {
+        const month = new URLSearchParams(query).get('month') ?? ''
+        return new Promise<Response>((resolve) => (pending[month] = resolve))
+      }
       const [status, body] = okRoutes[path as keyof typeof okRoutes]
       return new Response(JSON.stringify(body), { status })
     })
   )
   renderApp()
-  await waitFor(() =>
-    expect(screen.getAllByRole('status').some((el) => el.textContent === 'Loading January…')).toBe(true)
-  )
+  const announcer = () => screen.getAllByRole('status').find((el) => el.closest('.app') && !el.closest('.layout'))!
+  await waitFor(() => expect(announcer()).toHaveTextContent(/^Loading 2024…$/))
   expect(screen.getByRole('heading', { name: 'Month by month' })).toBeInTheDocument()
+  // One month done: the line does not change.
+  pending['2024-01'](new Response(JSON.stringify(octoberApiPeriod()), { status: 200 }))
+  await waitFor(() => expect(pending['2024-03']).toBeDefined())
+  expect(announcer()).toHaveTextContent(/^Loading 2024…$/)
+  // Answer the rest as they are asked for.
+  for (let i = 2; i <= 12; i++) {
+    const m = `2024-${String(i).padStart(2, '0')}`
+    await waitFor(() => expect(pending[m]).toBeDefined())
+    pending[m](new Response(JSON.stringify(octoberApiPeriod()), { status: 200 }))
+  }
+  await waitFor(() => expect(announcer()).toHaveTextContent(/^2024: In 2024 you saved/))
+})
+
+test('an empty year announces that it is done', async () => {
+  window.history.replaceState(null, '', '/?year=2019')
+  mockYear(() => [200, { ...octoberApiPeriod(), consumption: [], profile: [], profileAvailable: false }])
+  renderApp()
+  await waitFor(() =>
+    expect(screen.getAllByRole('status').some((el) => el.textContent === `2019: ${en['state.empty']}`)).toBe(true)
+  )
 })
 
 test('every month failing shows the failed note with Try again instead of a verdict', async () => {
@@ -288,6 +311,7 @@ test('every month failing shows the failed note with Try again instead of a verd
   mockYear(() => [502, { error: 'tibber_unreachable' }])
   renderApp()
   expect(await screen.findByText(/^January, February, .*December couldn't be loaded$/)).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Try again' }).querySelector('svg')).not.toBeNull()
   expect(screen.queryByRole('heading', { name: 'By hour of day' })).not.toBeInTheDocument()
+  expect(screen.getAllByRole('status').some((el) => /^2024: January, .*couldn't be loaded$/.test(el.textContent ?? ''))).toBe(true)
 })

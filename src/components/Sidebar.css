@@ -65,3 +65,12 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Failed months: the note and its Try again button on one wrapping line. */
+.sidebar-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text);
+}

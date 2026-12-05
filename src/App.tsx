@@ -7,6 +7,7 @@ import { AboutPanel } from './components/AboutPanel'
 import { ChartCard } from './components/ChartCard'
 import { DailyChart } from './components/DailyChart'
 import { HourlyChart } from './components/HourlyChart'
+import { Icon } from './components/Icon'
 import { MonthlyChart } from './components/MonthlyChart'
 import { SettingsPanel } from './components/SettingsPanel'
 import { SetupScreen } from './components/SetupScreen'
@@ -16,7 +17,7 @@ import { TopBar } from './components/TopBar'
 import { savedNote } from './components/storageText'
 import { verdictText } from './components/verdictText'
 import { useI18n, type Lang } from './i18n'
-import { formatDayLabel, formatMonth, formatMonthList, formatMonthLong, formatMonthRuns, formatSoFar } from './i18n/format'
+import { formatDayLabel, formatMonth, formatMonthList, formatMonthRuns, formatSoFar } from './i18n/format'
 import { usePeriodData } from './state/usePeriodData'
 import { useYearData } from './state/useYearData'
 import { stockholmMonth, stockholmYear, useViewState } from './state/viewState'
@@ -77,6 +78,7 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
   const yearBusy = yearMonths.some((m) => m.status === 'loading')
   const yearAllReady = yearMonths.length > 0 && yearMonths.every((m) => m.status === 'ready')
   const yearEmpty = !!ys && yearAllReady && ys.verdict.kind === 'empty'
+  const yearFailedText = ys ? failedMonthsText(ys, yearBusy, t, lang) : null
   const retryPeriod = period.retry
   const retryAll = useCallback(() => {
     setAttempt((a) => a + 1)
@@ -92,10 +94,12 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
         : t('period.last32')
   let announcement = ''
   if (ys && yearSel) {
-    const loading = yearMonths.find((m) => m.status === 'loading')
+    // Once per load, not per month; then a "done" line: verdict, empty or failed.
     const text = verdictText(ys.verdict, t, lang, yearSel, ys.firstProfileMonth)
-    if (loading) announcement = t('year.loading', { month: formatMonthLong(loading.month, lang) })
+    if (yearBusy) announcement = t('year.loading', { year: yearSel })
     else if (text) announcement = `${periodLabel}: ${text.heading}`
+    else if (yearEmpty) announcement = `${periodLabel}: ${t('state.empty')}`
+    else if (yearFailedText) announcement = `${periodLabel}: ${yearFailedText}`
   } else {
     const verdict = summary ? verdictText(summary.verdict, t, lang) : null
     announcement = verdict ? `${periodLabel}: ${verdict.heading}` : ''
@@ -128,6 +132,7 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
         ys={ys}
         busy={yearBusy}
         empty={yearEmpty}
+        failedText={yearFailedText}
         now={now()}
         lang={lang}
         t={t}
@@ -206,6 +211,8 @@ function YearContent(props: {
   busy: boolean
   /** every month loaded and none had usage */
   empty: boolean
+  /** "March couldn't be loaded", or null */
+  failedText: string | null
   now: Date
   lang: Lang
   t: T
@@ -215,15 +222,7 @@ function YearContent(props: {
   const { year, ys, busy, now, lang, t } = props
   if (props.empty) return <EmptyView messageKey="state.empty" />
 
-  // Months still waiting in the queue are not failures while others are loading;
-  // once nothing is running (e.g. after a rate limit) they are.
-  const failedMonths = ys.rows
-    .filter((r) => r.status === 'failed' || (!busy && r.status === 'not-started'))
-    .map((r) => r.month)
-  const failed =
-    failedMonths.length > 0
-      ? { text: capitalize(t('year.failed', { months: formatMonthList(failedMonths, lang) })), onRetry: props.onRetry }
-      : undefined
+  const failed = props.failedText ? { text: props.failedText, onRetry: props.onRetry } : undefined
   const n = ys.comparableMonths.length
   const m = ys.rows.length
   const coverage = n > 0 && n < m ? t('year.coverage', { n, m }) : undefined
@@ -262,6 +261,7 @@ function YearContent(props: {
           <div className="card state-card" role="alert">
             <p>{failed.text}</p>
             <button type="button" className="button" onClick={failed.onRetry}>
+              <Icon name="refresh" size={18} />
               {t('error.retry')}
             </button>
           </div>
@@ -284,6 +284,18 @@ function YearContent(props: {
       </div>
     </div>
   )
+}
+
+/**
+ * "March couldn't be loaded" for the months that failed. Months still waiting
+ * in the queue are not failures while others are loading; once nothing is
+ * running (e.g. after a rate limit) they are.
+ */
+function failedMonthsText(ys: YearSummary, busy: boolean, t: T, lang: Lang): string | null {
+  const months = ys.rows
+    .filter((r) => r.status === 'failed' || (!busy && r.status === 'not-started'))
+    .map((r) => r.month)
+  return months.length > 0 ? capitalize(t('year.failed', { months: formatMonthList(months, lang) })) : null
 }
 
 const capitalize = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1)

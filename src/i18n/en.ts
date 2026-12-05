@@ -42,7 +42,7 @@ export const en = {
   'metrics.coverage': 'Based on {covered} of {expected} days',
   'year.coverage': 'Based on {n} of {m} months',
   'year.failed': "{months} couldn't be loaded",
-  'year.loading': 'Loading {month}…',
+  'year.loading': 'Loading {year}…',
   'metrics.vatNote':
     "All amounts include VAT. Energy cost is the spot price plus Tibber's per-kWh surcharges; the monthly fee is not included.",
   'metrics.correctedOne':

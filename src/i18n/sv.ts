@@ -44,7 +44,7 @@ export const sv: { [K in keyof typeof en]: string } = {
   'metrics.coverage': 'Baserat på {covered} av {expected} dagar',
   'year.coverage': 'Baserat på {n} av {m} månader',
   'year.failed': '{months} gick inte att hämta',
-  'year.loading': 'Hämtar {month}…',
+  'year.loading': 'Hämtar {year}…',
   'metrics.vatNote':
     'Alla belopp inkluderar moms. Energikostnaden är spotpriset plus Tibbers påslag per kWh; månadsavgiften ingår inte.',
   'metrics.correctedOne':
