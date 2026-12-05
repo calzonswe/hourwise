@@ -14,9 +14,9 @@
 
 _Update this block at the end of every session._
 
-- **Current task:** Not started (plan written 2026-12-05, awaiting approval).
-- **Last checkpoint:** –
-- **Open issues:** –
+- **Current task:** Phase Y (Task 12 onward).
+- **Last checkpoint:** Task 11 (storage) done 2026-12-05: phase review + fix wave + outage latch; live checks on the real server passed (history download 65 months, docker kill mid-download, simulated outage, README backup/restore round trip). Details in docs/decisions.md.
+- **Open issues:** none blocking. Spec deviations recorded in decisions.md: 30-day "final" rule for month files; 2-minute outage latch; homes fallback from saved folders.
 
 ## Global Constraints
 
