@@ -6,6 +6,7 @@ import { LanguageProvider } from '../i18n'
 import { SetupScreen } from './SetupScreen'
 import { AboutPanel } from './AboutPanel'
 import { EmptyView, ErrorView, LoadingView } from './StateViews'
+import { ChartCard } from './ChartCard'
 import { ErrorBoundary } from './ErrorBoundary'
 import { ApiError } from '../api/types'
 
@@ -85,4 +86,24 @@ test('about panel keeps focus when the parent passes a new onClose', () => {
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(first).not.toHaveBeenCalled()
   expect(latest).toHaveBeenCalledTimes(1)
+})
+
+test('bad_request has its own message, not the crash text', () => {
+  wrap(<ErrorView error={new ApiError('bad_request')} onRetry={() => {}} />)
+  expect(screen.getByText("Something in the request wasn't valid. Try again, or reload the page.")).toBeInTheDocument()
+})
+
+test('setup screen has the app name as h1 and only the command in code', () => {
+  wrap(<SetupScreen reason="missing" />)
+  expect(screen.getByRole('heading', { level: 1, name: 'Off-peak' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 2, name: 'Connect your Tibber account' })).toBeInTheDocument()
+  expect(screen.getByText('docker compose up -d').tagName).toBe('CODE')
+  expect(screen.getByText(/Restart Off-peak with:/)).toBeInTheDocument()
+})
+
+test('chart card with a note shows it instead of the chart and hides the explanation', () => {
+  wrap(<ChartCard title="T" explain="E" note="Needs the area profile">chart-body</ChartCard>)
+  expect(screen.getByText('Needs the area profile')).toBeInTheDocument()
+  expect(screen.queryByText('chart-body')).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /explain|How/i })).not.toBeInTheDocument()
 })

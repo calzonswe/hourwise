@@ -1,32 +1,16 @@
+import { useId } from 'react'
 import { useI18n } from '../i18n'
-import { formatKr, formatKwh, formatPercent, formatPrice } from '../i18n/format'
+import { formatKr, formatKwh, formatPrice } from '../i18n/format'
 import type { Summary } from '../calc/summary'
-import type { PeriodSelection } from '../state/viewState'
+import { verdictText } from './verdictText'
 import './Sidebar.css'
 
-export function Sidebar({ summary }: { summary: Summary; period: PeriodSelection; partial: boolean }) {
+export function Sidebar({ summary, caption }: { summary: Summary; caption?: string }) {
   const { t, lang } = useI18n()
+  const headingId = useId()
   const v = summary.verdict
-
-  let heading: string
-  let detail: string
-  let tone: string
-  switch (v.kind) {
-    case 'saved':
-      heading = t('verdict.saved', { amount: formatKr(v.difference ?? 0, lang) })
-      detail = t('verdict.savedDetail', { percent: formatPercent(v.percent ?? 0, lang) })
-      tone = 'verdict-positive'
-      break
-    case 'cost-more':
-      heading = t('verdict.costMore', { amount: formatKr(Math.abs(v.difference ?? 0), lang) })
-      detail = t('verdict.costMoreDetail', { percent: formatPercent(Math.abs(v.percent ?? 0), lang) })
-      tone = 'verdict-caution'
-      break
-    default:
-      heading = t('verdict.unavailable')
-      detail = t('verdict.unavailableDetail')
-      tone = 'verdict-neutral'
-  }
+  const text = verdictText(v, t, lang)
+  if (!text) return null
 
   const metrics: [string, string][] = [
     [t('metrics.used'), formatKwh(v.consumption, lang)],
@@ -36,27 +20,30 @@ export function Sidebar({ summary }: { summary: Summary; period: PeriodSelection
   ]
 
   return (
-    <div className="sidebar">
-      <section className={`verdict ${tone}`} aria-live="polite">
-        <h2 className="verdict-heading">{heading}</h2>
-        <p className="verdict-detail">{detail}</p>
-      </section>
+    <section className="layout-sidebar" aria-labelledby={headingId}>
+      {caption && <p className="period-caption">{caption}</p>}
+      <div className="sidebar">
+        <div className={`verdict ${text.tone}`}>
+          <h2 className="verdict-heading" id={headingId}>{text.heading}</h2>
+          <p className="verdict-detail">{text.detail}</p>
+        </div>
 
-      <dl className="metrics">
-        {metrics.map(([label, value]) => (
-          <div key={label} className="metric">
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+        <dl className="metrics">
+          {metrics.map(([label, value]) => (
+            <div key={label} className="metric">
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
 
-      <div className="sidebar-notes">
-        {summary.daysCovered < summary.expectedDays && (
-          <p>{t('metrics.coverage', { covered: summary.daysCovered, expected: summary.expectedDays })}</p>
-        )}
-        <p>{t('metrics.vatNote')}</p>
+        <div className="sidebar-notes">
+          {summary.daysCovered < summary.expectedDays && (
+            <p>{t('metrics.coverage', { covered: summary.daysCovered, expected: summary.expectedDays })}</p>
+          )}
+          <p>{t('metrics.vatNote')}</p>
+        </div>
       </div>
-    </div>
+    </section>
   )
 }

@@ -101,7 +101,7 @@ test('phone menu stays open after switching language', async () => {
   const more = screen.getByRole('button', { name: 'More options' })
   await userEvent.click(more)
   await userEvent.click(screen.getByRole('button', { name: 'SV' }))
-  expect(screen.getByRole('button', { name: 'Fler val' })).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByRole('button', { name: 'Fler alternativ' })).toHaveAttribute('aria-expanded', 'true')
 })
 
 test('phone menu closes on mousedown outside the header', async () => {
@@ -136,4 +136,18 @@ test('top bar header carries the inert attribute when inert', () => {
     </LanguageProvider>
   )
   expect(container.querySelector('header')).toHaveAttribute('inert')
+})
+
+test('month keys are ignored while a modal dialog is open', () => {
+  const onChange = vi.fn()
+  wrap(<MonthNav month="2026-11" maxMonth="2026-12" onChange={onChange} />)
+  const modal = document.createElement('div')
+  modal.setAttribute('aria-modal', 'true')
+  document.body.appendChild(modal)
+  fireEvent.keyDown(window, { key: 'ArrowLeft' })
+  expect(onChange).not.toHaveBeenCalled()
+  modal.setAttribute('inert', '')
+  fireEvent.keyDown(window, { key: 'ArrowLeft' })
+  expect(onChange).toHaveBeenCalledWith('2026-10')
+  modal.remove()
 })

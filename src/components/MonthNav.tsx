@@ -12,6 +12,7 @@ export function MonthNav(props: { month: string; maxMonth: string; onChange: (m:
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      if (document.querySelector('[aria-modal="true"]:not([inert])')) return
       const target = e.target as HTMLElement | null
       if (target?.closest?.('input, select, textarea, dialog, [role="dialog"], [contenteditable="true"]')) return
       if (e.key === 'ArrowLeft') onChange(shiftMonth(month, -1))

@@ -10,6 +10,7 @@ import { SetupScreen } from './components/SetupScreen'
 import { Sidebar } from './components/Sidebar'
 import { EmptyView, ErrorView, LoadingView } from './components/StateViews'
 import { TopBar } from './components/TopBar'
+import { verdictText } from './components/verdictText'
 import { useI18n } from './i18n'
 import { formatMonth, formatSoFar } from './i18n/format'
 import { usePeriodData } from './state/usePeriodData'
@@ -61,10 +62,17 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
   const periodData = period.status === 'ready' ? period.data : null
   // Depend on the data object, not the hook result, so the maths runs once per period.
   const summary = useMemo(() => (periodData ? summarize(periodData) : null), [periodData])
+  const retryPeriod = period.retry
   const retryAll = useCallback(() => {
     setAttempt((a) => a + 1)
-    period.retry()
-  }, [period])
+    retryPeriod()
+  }, [retryPeriod])
+
+  // One persistent live region; the sidebar itself is not live, so a period change is announced once.
+  const periodLabel =
+    view.period.kind === 'month' ? formatMonth(view.period.month, lang) : t('period.last32')
+  const verdict = summary ? verdictText(summary.verdict, t, lang) : null
+  const announcement = verdict ? `${periodLabel}: ${verdict.heading}` : ''
 
   const openAbout = useCallback(() => setAboutOpen(true), [])
   const closeAbout = useCallback(() => setAboutOpen(false), [])
@@ -90,24 +98,23 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
     const partialMonth = view.period.kind === 'month' && period.status === 'ready' && period.data.period.partial
     content = (
       <div className="layout">
-        <aside className="layout-sidebar">
-          {partialMonth && view.period.kind === 'month' && (
-            <p className="period-caption">
-              {t('period.soFar', {
-                month: formatMonth(view.period.month, lang),
-                range: formatSoFar(view.period.month, summary.expectedDays, lang),
-              })}
-            </p>
-          )}
-          <Sidebar summary={summary} period={view.period} partial={partialMonth} />
-        </aside>
+        <Sidebar
+          summary={summary}
+          caption={
+            partialMonth && view.period.kind === 'month'
+              ? t('period.soFar', {
+                  month: formatMonth(view.period.month, lang),
+                  range: formatSoFar(view.period.month, summary.expectedDays, lang),
+                })
+              : undefined
+          }
+        />
         <div className="layout-main">
-          <ChartCard title={t('chart.daily.title')} explain={t('chart.daily.explain')}>
-            {summary.verdict.kind === 'unavailable' ? (
-              <p className="chart-note">{t('chart.daily.needsArea')}</p>
-            ) : (
-              <DailyChart days={summary.aggregation.days} />
-            )}
+          <ChartCard
+            title={t('chart.daily.title')}
+            explain={t('chart.daily.explain')}
+            note={summary.verdict.kind === 'unavailable' ? t('chart.daily.needsArea') : undefined}>
+            <DailyChart days={summary.aggregation.days} />
           </ChartCard>
           <ChartCard title={t('chart.hourly.title')} explain={t('chart.hourly.explain')}>
             <HourlyChart hourly={summary.hourly} />
@@ -129,6 +136,7 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
         onOpenAbout={openAbout}
         inert={aboutOpen}
       />
+      <p className="sr-only" role="status">{announcement}</p>
       <main className="app-main" inert={aboutOpen}>
         {content}
       </main>

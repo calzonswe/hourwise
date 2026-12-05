@@ -19,7 +19,7 @@ const nb = (s: string) => new RegExp(s.replace(/ /g, '[\\s\\u00a0\\u202f]'))
 const show = (s: Summary, lang: 'en' | 'sv' = 'en') =>
   render(
     <LanguageProvider initial={lang}>
-      <Sidebar summary={s} period={{ kind: 'month', month: '2026-11' }} partial={false} />
+      <Sidebar summary={s} />
     </LanguageProvider>
   )
 
@@ -50,4 +50,16 @@ test('unavailable verdict still shows own numbers', () => {
 test('coverage note when days are missing, in Swedish', () => {
   show({ ...base, daysCovered: 27 }, 'sv')
   expect(screen.getByText('Baserat på 27 av 30 dagar')).toBeInTheDocument()
+})
+
+test('renders nothing for an empty verdict', () => {
+  const { container } = show({ ...base, verdict: { ...base.verdict, kind: 'empty' } })
+  expect(container).toBeEmptyDOMElement()
+})
+
+test('is a labelled region without a live region', () => {
+  const { container } = show(base)
+  const region = screen.getByRole('region', { name: nb('You saved 214 kr') })
+  expect(region).toBeInTheDocument()
+  expect(container.querySelector('[aria-live]')).toBeNull()
 })

@@ -146,3 +146,12 @@ test('the back button restores the previous month', async () => {
   window.history.back()
   await waitFor(() => expect(screen.getByText('October 2026')).toBeInTheDocument())
 })
+
+test('announces the period and verdict once in a persistent status element', async () => {
+  mockApi({ ...okRoutes, '/api/period': [200, octoberApiPeriod()] })
+  renderApp()
+  await screen.findByRole('heading', { name: /You saved|cost you/ })
+  const status = screen.getAllByRole('status').find((el) => /October 2026:/.test(el.textContent ?? ''))
+  expect(status).toBeDefined()
+  expect(status).toHaveTextContent(/October 2026: (You saved|Hourly metering cost you)/)
+})
