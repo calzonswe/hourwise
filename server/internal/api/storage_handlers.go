@@ -3,6 +3,7 @@ package api
 import (
 	"crypto/subtle"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -28,15 +29,18 @@ type storageResponse struct {
 }
 
 // checkPassword answers true when no password is set or the header matches.
-// On failure it has already written the 403 answer. The password itself is
+// The browser sends the password percent-encoded (so any character survives
+// the header); surrounding spaces are ignored, as they are for the value in
+// .env. A header that cannot be decoded counts as a wrong password. On
+// failure it has already written the 403 answer. The password itself is
 // never logged.
 func (h *handlers) checkPassword(c *gin.Context) bool {
 	want := h.d.SettingsPassword
 	if want == "" {
 		return true
 	}
-	got := c.GetHeader("X-Settings-Password")
-	if subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1 {
+	got, err := url.PathUnescape(c.GetHeader("X-Settings-Password"))
+	if err == nil && subtle.ConstantTimeCompare([]byte(strings.TrimSpace(got)), []byte(want)) == 1 {
 		return true
 	}
 	time.Sleep(passwordDelay)

@@ -41,7 +41,9 @@ const getJson = <T>(path: string, signal?: AbortSignal) =>
 function sendJson<T>(method: string, path: string, body?: unknown, password?: string): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  if (password) headers['X-Settings-Password'] = password
+  // Header values must be plain ASCII; percent-encoding lets å, ä, ö, € etc.
+  // through unchanged. The server decodes it.
+  if (password) headers['X-Settings-Password'] = encodeURIComponent(password)
   return request<T>(path, {
     method,
     headers,

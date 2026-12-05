@@ -136,3 +136,26 @@ func TestStorageUnavailable(t *testing.T) {
 		t.Fatalf("%d", rec.Code)
 	}
 }
+
+// The browser sends the password percent-encoded (encodeURIComponent), so
+// any character works; surrounding spaces are ignored on both sides.
+func TestNonASCIIPassword(t *testing.T) {
+	passwordDelay = 0
+	_, _, d, _ := completeSetup(t)
+	d, _ = withStore(t, d, false)
+	d.SettingsPassword = "åäö€ pass"
+	r := NewRouter(d)
+	for _, tc := range []struct {
+		sent string
+		code int
+	}{
+		{"%C3%A5%C3%A4%C3%B6%E2%82%AC%20pass", 200},
+		{"%20%C3%A5%C3%A4%C3%B6%E2%82%AC%20pass%20", 200},
+		{"%C3%A5%C3%A4%C3%B6%E2%82%AC", 403},
+		{"%zz", 403}, // not decodable: wrong password, not a crash
+	} {
+		if rec := send(t, r, "PUT", "/api/storage", `{"enabled":true}`, tc.sent); rec.Code != tc.code {
+			t.Fatalf("%q: %d %s", tc.sent, rec.Code, rec.Body.String())
+		}
+	}
+}

@@ -76,3 +76,15 @@ test('getPeriod passes the abort signal and keeps the AbortError', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => { throw abort }))
   await expect(getPeriod('h', { kind: 'last32' }, ctrl.signal)).rejects.toBe(abort)
 })
+
+test('the password is sent percent-encoded, so non-ASCII characters survive', async () => {
+  respond(200, { available: true })
+  await setStorageEnabled(true, 'åäö€ pass')
+  const h = vi.mocked(fetch).mock.calls[0][1]?.headers as Record<string, string>
+  expect(h['X-Settings-Password']).toBe('%C3%A5%C3%A4%C3%B6%E2%82%AC%20pass')
+  // A real Headers object accepts it (raw "€" would throw).
+  expect(() => new Headers(h)).not.toThrow()
+  await deleteSavedData('åäö€ pass')
+  const h2 = vi.mocked(fetch).mock.calls[1][1]?.headers as Record<string, string>
+  expect(h2['X-Settings-Password']).toBe('%C3%A5%C3%A4%C3%B6%E2%82%AC%20pass')
+})

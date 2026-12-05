@@ -68,7 +68,7 @@ Off-peak can keep a copy of your consumption and prices on your own server. Then
 - **It starts switched off.** Nothing is saved until you turn it on.
 - **Turn it on:** open **Settings** in the top bar and switch on *Save data on this server*. The app then downloads your whole history slowly in the background (one month every 10 seconds, so Tibber is never hammered) and keeps it up to date every hour. Settings shows the progress.
 - **Switch it off:** the app stops saving and stops using the saved copy, but the files stay. *Delete saved data* in Settings removes them (it asks first, and cannot be undone).
-- **Password:** if you set `SETTINGS_PASSWORD` in `.env`, switching storage and deleting ask for it. If it is blank or missing, there is no password and anyone who can open the page can change these settings. After changing `.env`, run `docker compose up -d`.
+- **Password:** if you set `SETTINGS_PASSWORD` in `.env`, switching storage and deleting ask for it. If it is blank or missing, there is no password and anyone who can open the page can change these settings. Any characters work, also å, ä and ö; spaces at the start or end are ignored (in `.env` and when you type it). After changing `.env`, run `docker compose up -d`.
 - **Where the files are:** in a Docker volume called `off-peak-data` (mounted at `/data` inside the container). Run `docker volume inspect off-peak-data` to see where it lives on disk. About 100 KB per month.
 - **Careful:** `docker compose down -v` (with `-v`) **deletes the volume and all saved data**. Plain `docker compose down` does not.
 - **Not encrypted:** the files are plain text (JSON). Protect the server itself.
