@@ -62,12 +62,21 @@ func gql(w http.ResponseWriter, r *http.Request) {
 	default:
 		from, n := rangeOf(q)
 		nodes := []map[string]any{}
+		step := time.Hour
+		if strings.Contains(q.Query, "QUARTER_HOURLY") {
+			step = 15 * time.Minute
+		}
 		for i := 0; i < n; i++ {
-			t := from.Add(time.Duration(i) * time.Hour)
+			t := from.Add(time.Duration(i) * step)
 			if t.After(time.Now().Add(24 * time.Hour)) {
 				break
 			}
-			nodes = append(nodes, map[string]any{"startsAt": t.In(stockholm).Format(time.RFC3339), "total": round(price(t), 4)})
+			v := price(t)
+			if step < time.Hour {
+				// Quarter-hour prices swing a little within the hour, as on the real market.
+				v = math.Max(0.05, v+0.08*math.Sin(float64(t.In(stockholm).Minute())/60*2*math.Pi))
+			}
+			nodes = append(nodes, map[string]any{"startsAt": t.In(stockholm).Format(time.RFC3339), "total": round(v, 4)})
 		}
 		writeData(w, map[string]any{"viewer": map[string]any{"home": map[string]any{"currentSubscription": map[string]any{"priceInfoRange": map[string]any{"nodes": nodes}}}}})
 	}

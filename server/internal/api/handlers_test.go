@@ -34,6 +34,11 @@ type fakeTibber struct {
 	lastFrom    time.Time
 	lastCount   int
 	block       func() // called inside Consumption, before returning
+
+	priceCalls     int
+	lastPriceFrom  time.Time
+	lastPriceCount int
+	lastPriceRes   tibber.Resolution
 }
 
 func (f *fakeTibber) Homes(context.Context) ([]tibber.Home, error) {
@@ -64,14 +69,16 @@ func (f *fakeTibber) Consumption(_ context.Context, id string, from time.Time, c
 	return f.consumption, f.dataErr
 }
 
-func (f *fakeTibber) Prices(_ context.Context, _ string, from time.Time, count int, _ tibber.Resolution) ([]series.Price, error) {
+func (f *fakeTibber) Prices(_ context.Context, _ string, from time.Time, count int, res tibber.Resolution) ([]series.Price, error) {
 	f.mu.Lock()
 	f.calls++
+	f.priceCalls++
+	f.lastPriceFrom, f.lastPriceCount, f.lastPriceRes = from, count, res
 	f.mu.Unlock()
 	if f.generate {
 		var p []series.Price
 		for i := 0; i < count; i++ {
-			p = append(p, series.Price{Start: from.Add(time.Duration(i) * time.Hour), Total: 1.5})
+			p = append(p, series.Price{Start: from.Add(time.Duration(i) * res.Step()), Total: 1.5})
 		}
 		return p, f.dataErr
 	}

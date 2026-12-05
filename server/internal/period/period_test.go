@@ -78,3 +78,40 @@ func TestCompleteDaysForPastMonth(t *testing.T) {
 		t.Fatalf("days = %v", days)
 	}
 }
+
+func TestDay(t *testing.T) {
+	now := time.Date(2026, 12, 4, 12, 0, 0, 0, Stockholm)
+	cases := []struct {
+		in      string
+		hours   int
+		partial bool
+		err     error
+	}{
+		{"2026-11-20", 24, false, nil},
+		{"2026-03-29", 23, false, nil}, // clock forward
+		{"2026-10-25", 25, false, nil}, // clock back
+		{"2026-12-03", 24, true, nil},  // yesterday may still change
+		{"2026-12-04", 24, true, nil},  // today is allowed
+		{"2026-12-05", 0, false, ErrFutureDay},
+		{"2026-11-31", 0, false, ErrBadDay},
+		{"20261120", 0, false, ErrBadDay},
+		{"2014-12-31", 0, false, ErrBadDay},
+		{"", 0, false, ErrBadDay},
+	}
+	for _, c := range cases {
+		p, err := Day(c.in, now)
+		if !errors.Is(err, c.err) {
+			t.Errorf("%q: err %v, want %v", c.in, err, c.err)
+			continue
+		}
+		if err != nil {
+			continue
+		}
+		if p.Hours() != c.hours || p.Partial != c.partial || p.Label != c.in {
+			t.Errorf("%q: hours %d partial %v label %q", c.in, p.Hours(), p.Partial, p.Label)
+		}
+		if p.From.In(Stockholm).Format("2006-01-02 15:04") != c.in+" 00:00" {
+			t.Errorf("%q: from %v", c.in, p.From)
+		}
+	}
+}

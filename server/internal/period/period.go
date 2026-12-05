@@ -15,6 +15,8 @@ var Stockholm = mustLoad("Europe/Stockholm")
 var (
 	ErrBadMonth    = errors.New("month must look like 2026-11")
 	ErrFutureMonth = errors.New("month is in the future")
+	ErrBadDay      = errors.New("day must look like 2026-12-04")
+	ErrFutureDay   = errors.New("day is in the future")
 )
 
 var monthPattern = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])$`)
@@ -51,6 +53,31 @@ func Month(ym string, now time.Time) (Period, error) {
 func Last32(now time.Time) Period {
 	today := startOfDay(now)
 	return Period{From: today.AddDate(0, 0, -32), To: today, Label: "last32", Partial: true}
+}
+
+var dayPattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+
+// Day returns the Stockholm calendar day d ("YYYY-MM-DD"). Today is allowed,
+// later days are not. Yesterday and today are Partial: Tibber may still add
+// or correct values.
+func Day(d string, now time.Time) (Period, error) {
+	if !dayPattern.MatchString(d) {
+		return Period{}, ErrBadDay
+	}
+	from, err := time.ParseInLocation("2006-01-02", d, Stockholm)
+	if err != nil || from.Year() < 2015 {
+		return Period{}, ErrBadDay
+	}
+	today := startOfDay(now)
+	if from.After(today) {
+		return Period{}, ErrFutureDay
+	}
+	return Period{
+		From:    from,
+		To:      from.AddDate(0, 0, 1),
+		Label:   d,
+		Partial: !from.Before(today.AddDate(0, 0, -1)),
+	}, nil
 }
 
 // Hours is the number of whole hours in the period.
