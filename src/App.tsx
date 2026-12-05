@@ -76,6 +76,7 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
   if (status.state === 'ready' && !status.value.tokenConfigured) return <SetupScreen reason="missing" />
   if (status.state === 'ready' && status.value.tokenValid === false) return <SetupScreen reason="rejected" />
   if (homes.state === 'error' && homes.error.code === 'token_rejected') return <SetupScreen reason="rejected" />
+  if (period.status === 'error' && period.error.code === 'token_rejected') return <SetupScreen reason="rejected" />
 
   let content
   if (status.state === 'error') content = <ErrorView error={status.error} onRetry={retryAll} />

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import App from './App'
 import { LanguageProvider } from './i18n'
 import { en } from './i18n/en'
@@ -73,4 +74,75 @@ test('shows an error with retry when Tibber is unreachable', async () => {
   renderApp()
   expect(await screen.findByText("Couldn't reach Tibber. Try again.")).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+})
+
+test('period error: Try again refetches and shows the verdict', async () => {
+  let periodCalls = 0
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const path = url.split('?')[0]
+      if (path === '/api/period') {
+        periodCalls++
+        return periodCalls === 1
+          ? new Response(JSON.stringify({ error: 'tibber_unreachable' }), { status: 502 })
+          : new Response(JSON.stringify(octoberApiPeriod()), { status: 200 })
+      }
+      const [status, body] = okRoutes[path as keyof typeof okRoutes]
+      return new Response(JSON.stringify(body), { status })
+    })
+  )
+  renderApp()
+  expect(await screen.findByText("Couldn't reach Tibber. Try again.")).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByRole('heading', { name: /You saved|cost you/ })).toBeInTheDocument()
+  expect(periodCalls).toBe(2)
+})
+
+test('shows the empty state when the period has no consumption', async () => {
+  mockApi({
+    ...okRoutes,
+    '/api/period': [200, { ...octoberApiPeriod(), consumption: [], profile: [], profileAvailable: false }],
+  })
+  renderApp()
+  expect(await screen.findByText(en['state.empty'])).toBeInTheDocument()
+})
+
+test('shows the no-homes state', async () => {
+  mockApi({ ...okRoutes, '/api/homes': [200, []] })
+  renderApp()
+  expect(await screen.findByText(en['state.noHomes'])).toBeInTheDocument()
+})
+
+test('a token rejected by the period call leads to the setup screen', async () => {
+  mockApi({ ...okRoutes, '/api/period': [401, { error: 'token_rejected' }] })
+  renderApp()
+  expect(await screen.findByRole('heading', { name: 'Connect your Tibber account' })).toBeInTheDocument()
+  expect(screen.getByText(en['setup.rejected'])).toBeInTheDocument()
+})
+
+test('the current month shows the "so far" caption', async () => {
+  window.history.replaceState(null, '', '/?month=2026-11')
+  mockApi({
+    ...okRoutes,
+    '/api/period': [
+      200,
+      octoberApiPeriod({
+        period: { from: '2026-10-31T23:00:00Z', to: '2026-11-15T11:00:00Z', label: '2026-11', partial: true, expectedDays: 15 },
+      }),
+    ],
+  })
+  renderApp()
+  expect(await screen.findByText(/November 2026 so far/)).toBeInTheDocument()
+})
+
+test('the back button restores the previous month', async () => {
+  mockApi({ ...okRoutes, '/api/period': [200, octoberApiPeriod()] })
+  renderApp()
+  expect(await screen.findByText('October 2026')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Previous month' }))
+  expect(await screen.findByText('September 2026')).toBeInTheDocument()
+  expect(window.location.search).toBe('?month=2026-09')
+  window.history.back()
+  await waitFor(() => expect(screen.getByText('October 2026')).toBeInTheDocument())
 })
