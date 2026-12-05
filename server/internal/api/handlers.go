@@ -128,18 +128,12 @@ func (h *handlers) period(c *gin.Context) {
 	if p.Label == "last32" {
 		key += ":" + p.From.Format("2006-01-02")
 	}
-	b, err := h.fetchOnce(ctx, key, func() ([]byte, time.Duration, error) {
-		resp, err := h.buildPeriod(ctx, *home, p)
-		if err != nil {
-			return nil, 0, err
-		}
-		b, err := json.Marshal(resp)
-		if err != nil {
-			return nil, 0, err
-		}
-		return b, h.periodTTL(p, resp), nil
-	})
+	b, err := h.monthResponse(ctx, *home, p, key)
 	if err != nil {
+		if saved, ok := h.savedFallback(*home, p, err); ok {
+			c.Data(http.StatusOK, jsonContentType, saved)
+			return
+		}
 		h.fail(c, err)
 		return
 	}
@@ -173,27 +167,29 @@ func stepOf(resolution string) time.Duration {
 	return time.Hour
 }
 
-func (h *handlers) buildPeriod(ctx context.Context, home tibber.Home, p period.Period) (periodResponse, error) {
+// buildPeriod fetches and assembles a period live. The bool is true when eSett
+// returned an error (as opposed to there being nothing to ask).
+func (h *handlers) buildPeriod(ctx context.Context, home tibber.Home, p period.Period) (periodResponse, bool, error) {
 	res := h.d.Resolution
 	count := p.Hours() * int(time.Hour/res.Step())
 
 	consumption, err := h.d.Tibber.Consumption(ctx, home.ID, p.From, count, res)
 	if err != nil {
-		return periodResponse{}, upstreamError{err}
+		return periodResponse{}, false, upstreamError{err}
 	}
 	prices, err := h.d.Tibber.Prices(ctx, home.ID, p.From, count, res)
 	if err != nil {
-		return periodResponse{}, upstreamError{err}
+		return periodResponse{}, false, upstreamError{err}
 	}
 	if err := ctx.Err(); err != nil {
-		return periodResponse{}, err
+		return periodResponse{}, false, err
 	}
 	consumption = series.Within(consumption, func(x series.Consumption) time.Time { return x.Start }, p.From, p.To)
 	prices = series.Within(prices, func(x series.Price) time.Time { return x.Start }, p.From, p.To)
 
-	profile, profileStep, profileAvailable := h.loadProfile(ctx, home, p)
+	profile, profileStep, profileAvailable, esettFailed := h.loadProfile(ctx, home, p)
 	if err := ctx.Err(); err != nil {
-		return periodResponse{}, err
+		return periodResponse{}, false, err
 	}
 	// Obvious publishing errors in the eSett profile are smoothed and every
 	// change is reported, so the UI can say so (transparency).
@@ -204,7 +200,7 @@ func (h *handlers) buildPeriod(ctx context.Context, home tibber.Home, p period.P
 
 	aligned, err := series.Align(consumption, res.Step(), prices, res.Step(), profile, profileStep)
 	if err != nil {
-		return periodResponse{}, err
+		return periodResponse{}, false, err
 	}
 
 	days := p.CompleteDays(h.d.Now())
@@ -223,13 +219,14 @@ func (h *handlers) buildPeriod(ctx context.Context, home tibber.Home, p period.P
 		ProfileCorrections: corrections,
 		Gaps:               nonNil(gaps),
 		Source:             source{Kind: "live"},
-	}, nil
+	}, esettFailed, nil
 }
 
 // loadProfile asks eSett for the load profile. Any problem there means "profile
 // unavailable": the user still gets their own data. A cancelled request is
-// caught by the caller (ctx.Err) before anything is cached.
-func (h *handlers) loadProfile(ctx context.Context, home tibber.Home, p period.Period) ([]series.Profile, time.Duration, bool) {
+// caught by the caller (ctx.Err) before anything is cached. The last result is
+// true only when eSett itself failed (not when there was nothing to ask).
+func (h *handlers) loadProfile(ctx context.Context, home tibber.Home, p period.Period) ([]series.Profile, time.Duration, bool, bool) {
 	// Never ask for the future: stop at the start of today (Stockholm).
 	n := h.d.Now().In(period.Stockholm)
 	today := time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, period.Stockholm)
@@ -239,18 +236,18 @@ func (h *handlers) loadProfile(ctx context.Context, home tibber.Home, p period.P
 	}
 	if !p.From.Before(end) {
 		h.d.Log.Infof("no complete day to ask eSett about for %s", p.Label)
-		return nil, 0, false
+		return nil, 0, false, false
 	}
 	profile, step, err := h.d.Esett.Profile(ctx, home.PriceArea, home.GridArea, p.From, end)
 	if err != nil {
 		h.d.Log.Warnf("esett profile missing for %s %s: %v", home.GridArea, p.Label, err)
-		return nil, 0, false
+		return nil, 0, false, true
 	}
 	if len(profile) > 0 && step != 15*time.Minute && step != 30*time.Minute && step != time.Hour {
 		h.d.Log.Warnf("esett profile has unsupported step %s", step)
-		return nil, 0, false
+		return nil, 0, false, true
 	}
-	return profile, step, true
+	return profile, step, true, false
 }
 
 // upstreamError marks an error from a Tibber call, so fail() can tell an
@@ -375,4 +372,165 @@ func nonNil[T any](s []T) []T {
 		return []T{}
 	}
 	return s
+}
+
+// monthResponse is the full flow for one period: cache, saved settled month,
+// live build (saving the result), and the eSett-down keep-saved rule. Errors
+// are returned to the caller, which may fall back to saved data.
+func (h *handlers) monthResponse(ctx context.Context, home tibber.Home, p period.Period, key string) ([]byte, error) {
+	isMonth := p.Label != "last32"
+	return h.fetchOnce(ctx, key, func() ([]byte, time.Duration, error) {
+		on := h.storageOn() && isMonth
+		var saved storage.Month
+		var haveSaved bool
+		if on {
+			saved, haveSaved = h.d.Store.ReadMonth(home.ID, p.Label)
+			if haveSaved && saved.Settled {
+				b, err := withSource(saved.Response, source{Kind: "saved-settled"})
+				return b, 0, err
+			}
+		}
+		resp, esettFailed, err := h.buildPeriod(ctx, home, p)
+		if err != nil {
+			return nil, 0, err
+		}
+		if on && esettFailed && haveSaved && savedHasProfile(saved) {
+			at := saved.FetchedAt
+			b, err := withSource(saved.Response, source{Kind: "saved", SavedAt: &at, Reason: "esett_unreachable"})
+			return b, noCache, err
+		}
+		b, err := json.Marshal(resp)
+		if err != nil {
+			return nil, 0, err
+		}
+		ttl := h.periodTTL(p, resp)
+		if on && hasConsumption(resp) {
+			if err := h.d.Store.WriteMonth(storage.Month{Home: home.ID, Month: p.Label, FetchedAt: h.d.Now().UTC(), Settled: ttl == 0, Response: b}); err != nil {
+				h.d.Log.Errorf("could not save %s %s: %v", home.ID, p.Label, err)
+				h.recordWriteError(err)
+			}
+		}
+		return b, ttl, nil
+	})
+}
+
+// recordWriteError is filled in by the storage status work (Task 5).
+func (h *handlers) recordWriteError(err error) {}
+
+// withSource returns a saved response with only its source replaced.
+func withSource(raw json.RawMessage, s source) ([]byte, error) {
+	var r periodResponse
+	if err := json.Unmarshal(raw, &r); err != nil {
+		return nil, err
+	}
+	r.Source = s
+	return json.Marshal(r)
+}
+
+func savedHasProfile(m storage.Month) bool {
+	var r periodResponse
+	if err := json.Unmarshal(m.Response, &r); err != nil {
+		return false
+	}
+	return r.ProfileAvailable
+}
+
+func hasConsumption(r periodResponse) bool {
+	for _, c := range r.Consumption {
+		if c.KWh != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// savedFallback serves saved data when Tibber is unreachable or rate limiting.
+// Token errors and cancelled requests never fall back.
+func (h *handlers) savedFallback(home tibber.Home, p period.Period, err error) ([]byte, bool) {
+	if !h.storageOn() {
+		return nil, false
+	}
+	var reason string
+	var ue upstreamError
+	switch {
+	case errors.Is(err, tibber.ErrRateLimited):
+		reason = "rate_limited"
+	case errors.As(err, &ue):
+		reason = "tibber_unreachable"
+	default:
+		return nil, false
+	}
+	var b []byte
+	var ok bool
+	if p.Label == "last32" {
+		b, ok = h.combineSaved(home, p, reason)
+	} else if m, found := h.d.Store.ReadMonth(home.ID, p.Label); found {
+		at := m.FetchedAt
+		var werr error
+		b, werr = withSource(m.Response, source{Kind: "saved", SavedAt: &at, Reason: reason})
+		ok = werr == nil
+		if werr != nil {
+			h.d.Log.Errorf("saved %s %s is unreadable: %v", home.ID, p.Label, werr)
+		}
+	}
+	if !ok {
+		return nil, false
+	}
+	h.d.Log.Warnf("serving saved data for %s %s: %s", home.ID, p.Label, reason)
+	return b, true
+}
+
+// combineSaved builds a last-32-days response from the saved months the range
+// spans. It needs every one of them.
+func (h *handlers) combineSaved(home tibber.Home, p period.Period, reason string) ([]byte, bool) {
+	first := p.From.In(period.Stockholm)
+	last := p.To.Add(-time.Nanosecond).In(period.Stockholm)
+	var months []string
+	for y, m := first.Year(), first.Month(); y < last.Year() || (y == last.Year() && m <= last.Month()); {
+		months = append(months, time.Date(y, m, 1, 0, 0, 0, 0, period.Stockholm).Format("2006-01"))
+		if m == time.December {
+			y, m = y+1, time.January
+		} else {
+			m++
+		}
+	}
+	out := periodResponse{
+		Consumption:        []series.Consumption{},
+		Prices:             []series.Price{},
+		Profile:            []series.Profile{},
+		ProfileCorrections: []series.Correction{},
+		ProfileAvailable:   true,
+	}
+	var oldest time.Time
+	for i, ym := range months {
+		m, ok := h.d.Store.ReadMonth(home.ID, ym)
+		if !ok {
+			return nil, false
+		}
+		var r periodResponse
+		if err := json.Unmarshal(m.Response, &r); err != nil {
+			h.d.Log.Errorf("saved %s %s is unreadable: %v", home.ID, ym, err)
+			return nil, false
+		}
+		if i == 0 || m.FetchedAt.Before(oldest) {
+			oldest = m.FetchedAt
+		}
+		if i == 0 {
+			out.Resolution = r.Resolution
+		}
+		out.ProfileAvailable = out.ProfileAvailable && r.ProfileAvailable
+		out.Consumption = append(out.Consumption, series.Within(r.Consumption, func(x series.Consumption) time.Time { return x.Start }, p.From, p.To)...)
+		out.Prices = append(out.Prices, series.Within(r.Prices, func(x series.Price) time.Time { return x.Start }, p.From, p.To)...)
+		out.Profile = append(out.Profile, series.Within(r.Profile, func(x series.Profile) time.Time { return x.Start }, p.From, p.To)...)
+		out.ProfileCorrections = append(out.ProfileCorrections, series.Within(r.ProfileCorrections, func(x series.Correction) time.Time { return x.Start }, p.From, p.To)...)
+	}
+	days := p.CompleteDays(h.d.Now())
+	out.Gaps = nonNil(series.MissingDays(days, out.Consumption, period.Stockholm))
+	out.Period = periodInfo{From: p.From, To: p.To, Label: p.Label, Partial: p.Partial, ExpectedDays: len(days)}
+	out.Source = source{Kind: "saved", SavedAt: &oldest, Reason: reason}
+	b, err := json.Marshal(out)
+	if err != nil {
+		return nil, false
+	}
+	return b, true
 }
