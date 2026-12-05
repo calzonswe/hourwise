@@ -18,6 +18,16 @@ export interface Summary {
   expectedDays: number
 }
 
+/** Hour-of-day chart data for one period (also used for the year's combined period). */
+export function hourlyOf(p: ApiPeriod): Summary['hourly'] {
+  const nodes = toNodes(p)
+  return {
+    consumption: consumptionShares(nodes.consumption),
+    profile: profileShares(nodes.profile),
+    meanPrice: meanPricePerHour(nodes.price),
+  }
+}
+
 export function summarize(p: ApiPeriod): Summary {
   const nodes = toNodes(p)
   const aggregation = aggregateDays(nodes.consumption, nodes.price, nodes.profile)
@@ -53,11 +63,7 @@ export function summarize(p: ApiPeriod): Summary {
   return {
     aggregation,
     verdict,
-    hourly: {
-      consumption: consumptionShares(nodes.consumption),
-      profile: profileShares(nodes.profile),
-      meanPrice: meanPricePerHour(nodes.price),
-    },
+    hourly: hourlyOf(p),
     daysCovered,
     expectedDays: p.period.expectedDays,
   }
