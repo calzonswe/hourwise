@@ -86,3 +86,16 @@ Next step when a token exists: run the probe, adjust Tasks 11/13 if names differ
 - The dev test tool is now vitest 4.1.12; vitest 3 pulled in packages with known advisories (`yarn audit` now reports none). It only affects tests, not the app you run.
 - Yarn 1 (our package manager) cannot install vitest 4 next to our vite 7 on its own, so `package.json` has `"resolutions": {"vitest/vite": "^7"}`, which makes vitest use the same vite as the app. Remove it once the project moves to a newer package manager or vite 8.
 - Rejected: jumping to vite 8 and a new React plugin just to satisfy the installer (a bigger change than a test-tool bump).
+
+## 2026-12-05 — R1 done: live Tibber and eSett check
+
+Probe run with the real token, plus the schema reference at developer.tibber.com/docs/reference.
+
+- **Resolution stays HOURLY.** Tibber consumption only offers HOURLY (no QUARTER_HOURLY in `EnergyResolution`). Quarter-hour prices exist, but the hourly price is exactly their average, so nothing is lost.
+- **Deprecated fields replaced:** `Consumption.unitCost` → `cost`, `PriceInfo.range` → `Subscription.priceInfoRange`. Same values live; avoids breakage when Tibber removes them.
+- **Requests are paged.** Tibber caps one request at 744 hourly items. "Last 32 days" (768 h) lost its last day and October 2026 (745 h, clock change) lost its last hour. Pages are cut by time.
+- **Tibber cursor is inclusive.** Live Tibber starts at the slot that *contains* the `after` instant. The old app's "minus 1 ms" made every period start an hour early. Now the exact start is sent.
+- **eSett time:** `timestamp` is Swedish local time without a zone; it was read as UTC, so the profile was 1–2 h late. Now `timestampUTC` is used (fallback: local Stockholm time).
+- **Checked live after the fixes:** July, October, November and last 32 days have the same number of hours for usage, price and profile, the same start times, and cost ÷ kWh equals the price in every hour.
+- **eSett zero days:** the latest day arrives as all-zero rows until eSett has the data; the app already treats zero as "not published".
+- **Found, not yet decided:** eSett's profile for grid area VBG has one wrong quarter-hour on 2026-11-30 00:00 (−800.9 where neighbours are about −5.5). It moves the November verdict from "saved 83 kr" to "saved 30 kr" and makes the hour chart say households peak at midnight.
