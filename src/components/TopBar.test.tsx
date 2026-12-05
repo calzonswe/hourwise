@@ -155,3 +155,13 @@ test('month keys work while About is closed and are ignored while it is open', (
   fireEvent.keyDown(window, { key: 'ArrowLeft' })
   expect(onChange).not.toHaveBeenCalled()
 })
+
+test('About panel links to the source repository', () => {
+  render(
+    <LanguageProvider initial="en">
+      <AboutPanel open version="v" onClose={() => {}} />
+    </LanguageProvider>
+  )
+  const link = screen.getByRole('link', { name: /github\.com\/calzonswe\/off-peak/ })
+  expect(link).toHaveAttribute('href', 'https://github.com/calzonswe/off-peak')
+})

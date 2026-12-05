@@ -3,6 +3,9 @@ import { useI18n } from '../i18n'
 import { Icon } from './Icon'
 import './AboutPanel.css'
 
+// AGPL section 13: users of the running service must be able to get the source.
+const SOURCE_URL = 'https://github.com/calzonswe/off-peak'
+
 /** Side sheet that enters and leaves along the same path (from the right). */
 export function AboutPanel({ open, version, onClose }: { open: boolean; version: string; onClose: () => void }) {
   const { t } = useI18n()
@@ -38,7 +41,12 @@ export function AboutPanel({ open, version, onClose }: { open: boolean; version:
         <p>{t('about.body1')}</p>
         <p>{t('about.body2')}</p>
         <p>{t('about.sources')}</p>
-        <p className="about-meta">{t('about.license')}</p>
+        <p className="about-meta">
+          {t('about.license')}{' '}
+          <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
+            {SOURCE_URL.replace('https://', '')}
+          </a>
+        </p>
         <p className="about-meta">{t('about.version', { version })}</p>
       </div>
     </div>
