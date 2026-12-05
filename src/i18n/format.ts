@@ -87,3 +87,25 @@ export function formatMonthRuns(months: string[], lang: Lang): string {
 /** Full month names joined with ", " in the current language ("March, May"). */
 export const formatMonthList = (months: string[], lang: Lang) =>
   new Intl.ListFormat(locale(lang), { style: 'short', type: 'unit' }).format(months.map((m) => formatMonthLong(m, lang)))
+
+/** Kronor with one decimal under 10 kr (Day and Week, where amounts are small), else whole kronor. */
+export function formatKrSmall(v: number, lang: Lang): string {
+  return Math.abs(Math.round(v * 10) / 10) < 10 ? `${formatNumber(v, lang, 1)} kr` : formatKr(v, lang)
+}
+
+const noonUtc = (day: string) => {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d, 12))
+}
+
+/** "Friday 4 December 2026" / "fredag 4 december 2026", the same order in both languages. */
+export function formatDayLong(day: string, lang: Lang): string {
+  const parts = new Intl.DateTimeFormat(locale(lang), {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  }).formatToParts(noonUtc(day))
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${get('weekday')} ${get('day')} ${get('month')} ${get('year')}`
+}
+
+/** "30 Nov" / "30 nov.". */
+export const formatDayShort = (day: string, lang: Lang) => formatDayLabel(noonUtc(day), lang)

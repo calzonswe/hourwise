@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { formatKr, formatKwh, formatMonth, formatMonthList, formatMonthRuns, formatPercent, formatPrice, formatSoFar } from './format'
+import { formatDayLong, formatDayShort, formatKr, formatKrSmall, formatKwh, formatMonth, formatMonthList, formatMonthRuns, formatPercent, formatPrice, formatSoFar } from './format'
 
 // Intl uses no-break (U+00A0) and narrow no-break (U+202F) spaces; compare with plain spaces.
 const nbsp = (s: string) => s.replace(/[  ]/g, ' ')
@@ -44,4 +44,18 @@ test('month list in words, in the current language', () => {
   expect(formatMonthList(['2024-03', '2024-05'], 'en')).toBe('March, May')
   expect(formatMonthList(['2024-03', '2024-05', '2024-07'], 'en')).toBe('March, May, July')
   expect(formatMonthList(['2024-03', '2024-05'], 'sv')).toBe('mars, maj')
+})
+
+test('small kronor amounts get one decimal', () => {
+  expect(nbsp(formatKrSmall(3.24, 'en'))).toBe('3.2 kr')
+  expect(nbsp(formatKrSmall(3.24, 'sv'))).toBe('3,2 kr')
+  expect(nbsp(formatKrSmall(9.96, 'en'))).toBe('10 kr')
+  expect(nbsp(formatKrSmall(12.4, 'en'))).toBe('12 kr')
+})
+
+test('long and short day names', () => {
+  expect(formatDayLong('2026-12-04', 'en')).toBe('Friday 4 December 2026')
+  expect(formatDayLong('2026-12-04', 'sv')).toBe('fredag 4 december 2026')
+  expect(formatDayShort('2026-11-30', 'en')).toBe('30 Nov')
+  expect(formatDayShort('2026-11-30', 'sv')).toBe('30 nov.')
 })
