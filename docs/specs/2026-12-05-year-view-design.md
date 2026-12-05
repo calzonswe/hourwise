@@ -40,7 +40,7 @@ Why the year verdict is a **sum of monthly verdicts**: a monthly-average contrac
 - **No comparison at all** in the year: instead of the verdict, "No comparison for 2022 – the area profile starts in November 2023" ("Ingen jämförelse för 2022 – områdesprofilen börjar i november 2023"). The month of the first profile comes from the first month that has `profileAvailable`, not from a constant.
 
 ### Month-by-month chart (new)
-- One usage bar per month (kWh). A second series shows "saved / paid extra" per month in kr, green above zero and neutral (not red) below, like the month view's tone.
+- One usage bar per month (kWh). A second bar shows "saved / paid extra" per month in kr, always growing up from zero: green "Saved (kr)" when hourly metering saved money, red "Paid extra (kr)" when it cost more (changed after the live test; see `docs/decisions.md`).
 - Months without a comparison show the bar but no saved value, and the tooltip and screen-reader text say "no comparison".
 - Months not yet loaded show an empty slot with "Loading…"; failed months show "couldn't load".
 - Tapping a month (or focusing it and pressing Enter) opens that month in month view.

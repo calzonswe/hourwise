@@ -9,7 +9,8 @@ const tipActive = vi.fn()
 type Ctx = { dataIndex: number; datasetIndex: number; parsed: { y: number | null }; dataset: { label: string; yAxisID: string } }
 let lastOptions: {
   onClick?: (e: unknown, els: { index: number }[]) => void
-  plugins?: { tooltip?: { callbacks?: { label?: (c: Ctx) => string } } }
+  plugins?: { tooltip?: { filter?: (c: Ctx) => boolean; callbacks?: { label?: (c: Ctx) => string } } }
+  scales?: Record<string, { stacked?: boolean; beginAtZero?: boolean }>
 } = {}
 
 vi.mock('react-chartjs-2', () => ({
@@ -77,8 +78,41 @@ test('clicking a bar opens that month', () => {
 
 const label = (i: number, dsIndex: number, y: number | null) => {
   const cb = lastOptions.plugins!.tooltip!.callbacks!.label!
-  return cb({ dataIndex: i, datasetIndex: dsIndex, parsed: { y }, dataset: { label: dsIndex ? 'Saved (kr)' : 'Usage (kWh)', yAxisID: dsIndex ? 'kr' : 'kwh' } })
+  return cb(ctx(i, dsIndex, y))
 }
+const names = ['Usage (kWh)', 'Saved (kr)', 'Paid extra (kr)']
+const ctx = (i: number, dsIndex: number, y: number | null): Ctx => ({
+  dataIndex: i,
+  datasetIndex: dsIndex,
+  parsed: { y },
+  dataset: { label: names[dsIndex], yAxisID: dsIndex ? 'kr' : 'kwh' },
+})
+const shown = (i: number, dsIndex: number, y: number | null) => lastOptions.plugins!.tooltip!.filter!(ctx(i, dsIndex, y))
+
+test('kr axis starts at zero at the bottom, and the bars are grouped per month', () => {
+  setup()
+  expect(lastOptions.scales!.kr.beginAtZero).toBe(true)
+  expect(lastOptions.scales!.x.stacked).toBe(true)
+  expect(lastOptions.scales!.kr.stacked).toBe(true)
+  expect(lastOptions.scales!.kwh.stacked).toBe(true)
+})
+
+test('tooltip shows one kr line per month: saved, paid extra, or why there is none', () => {
+  const more: MonthRow[] = [...rows, { month: '2026-03', status: 'ready', kwh: 300, cost: 5, difference: null }]
+  setup(more)
+  // January saved: the saved line shows, the empty paid-extra line does not.
+  expect(shown(0, 1, 120)).toBe(true)
+  expect(shown(0, 2, null)).toBe(false)
+  // February cost extra: only the paid-extra line, with the amount as a plain number.
+  expect(shown(1, 1, null)).toBe(false)
+  expect(shown(1, 2, 30)).toBe(true)
+  expect(label(1, 2, 30)).toBe('Paid extra (kr): 30')
+  // March has no comparison: said once, on the saved line.
+  expect(shown(2, 1, null)).toBe(true)
+  expect(shown(2, 2, null)).toBe(false)
+  // Usage always shows.
+  expect(shown(1, 0, 400)).toBe(true)
+})
 
 test('tooltip labels per row status', () => {
   const more: MonthRow[] = [

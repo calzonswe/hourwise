@@ -77,6 +77,15 @@ export function MonthlyChart({ rows, onOpenMonth }: { rows: MonthRow[]; onOpenMo
           plugins: {
             legend: { position: 'bottom', labels: { color: c.text, usePointStyle: true, boxWidth: 8 } },
             tooltip: {
+              // One kr line per month: the saved or the paid-extra bar, whichever the month has.
+              // A month without a comparison says so once, on the saved line.
+              filter: (ctx) => {
+                if (ctx.dataset.yAxisID !== 'kr') return true
+                const value = ctx.parsed.y
+                if (value !== null && value !== undefined && !Number.isNaN(value)) return true
+                const row = rows[ctx.dataIndex]
+                return ctx.datasetIndex === 1 && (row?.difference === null || row?.difference === undefined || !Number.isFinite(row.difference))
+              },
               callbacks: {
                 label: (ctx) => {
                   const row = rows[ctx.dataIndex]
@@ -91,9 +100,10 @@ export function MonthlyChart({ rows, onOpenMonth }: { rows: MonthRow[]; onOpenMo
             },
           },
           scales: {
-            x: { grid: { display: false }, ticks: { color: c.text, maxRotation: 0, autoSkipPadding: 8 } },
-            kwh: { position: 'left', beginAtZero: true, grid: { color: c.grid }, ticks: { color: c.text }, title: { display: true, text: 'kWh', color: c.text } },
-            kr: { position: 'right', grid: { display: false }, ticks: { color: c.text }, title: { display: true, text: 'kr', color: c.text } },
+            // Stacked scales so the usage bar and the one kr bar sit side by side per month.
+            x: { stacked: true, grid: { display: false }, ticks: { color: c.text, maxRotation: 0, autoSkipPadding: 8 } },
+            kwh: { position: 'left', stacked: true, beginAtZero: true, grid: { color: c.grid }, ticks: { color: c.text }, title: { display: true, text: 'kWh', color: c.text } },
+            kr: { position: 'right', stacked: true, beginAtZero: true, grid: { display: false }, ticks: { color: c.text }, title: { display: true, text: 'kr', color: c.text } },
           },
         }}
       />

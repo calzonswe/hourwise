@@ -60,10 +60,11 @@ export const en = {
   'chart.monthly.title': 'Month by month',
   'chart.monthly.usage': 'Usage (kWh)',
   'chart.monthly.saved': 'Saved (kr)',
+  'chart.monthly.paid': 'Paid extra (kr)',
   'chart.monthly.noComparison': 'no comparison',
   'chart.monthly.failed': "couldn't load",
   'chart.monthly.explain':
-    'Bars show how much you used each month. The second bar shows what hourly metering saved (or cost extra) compared with a monthly-average contract that month. Tap a month to open it.',
+    'Bars show how much you used each month. The second bar shows what hourly metering saved (green) or cost extra (red) compared with a monthly-average contract that month. Tap a month to open it.',
   'chart.monthly.summary':
     'Best month: {month}, saved {amount}. {n} of {m} months saved money.',
   'chart.monthly.rowNote': '{month}: {note}',

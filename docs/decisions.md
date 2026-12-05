@@ -163,3 +163,12 @@ Decisions made while building it:
 - **Area price label names its months.** The area average price uses only months that have an area profile. When those are not all the loaded months, the label lists them: consecutive months as a range ("Nov–Dec"), gaps as a list ("Jan, Mar"). Rejected: a "first–last" range, which would claim months that are not in the average.
 - **"No comparison for {year} – no area profile is available"** (spec deviation). The spec said to name the month eSett's profile starts ("…starts in November 2023"). The year view only knows the months of the year it shows, so it names the start month only when that month is inside the year. For earlier years (for example 2021–2022) finding eSett's first month would need extra requests across years or a new API, so the text says "no area profile is available" instead.
 - **"Loading {year}…" is announced once** (spec deviation: the spec said "Loading March…" per month). Screen readers hear one line while the year loads and the verdict when it is done, instead of twelve announcements.
+
+## 2026-12-05 — Month-by-month chart: bars from zero, green and red
+
+Asked for by the user after the live test: in 2026, December (in progress) had cost 90 kr extra, so the kr scale ran from below zero and every green bar started in the middle of the chart, which looked odd.
+
+- **Every kr bar now grows up from zero at the bottom; the colour says which way it went.** Green "Saved (kr)" for months where hourly metering saved money (a tie counts as saved), red "Paid extra (kr)" for months where it cost more than the monthly-average contract. The red bar's height is the amount paid extra.
+- **Not colour alone.** The two have separate legend entries, the tooltip names the one that applies ("Paid extra (kr): 90"), and the screen-reader lines say "saved" or "paid … extra". This matters because red and green are hard to tell apart for about 1 in 12 men.
+- **Replaces** the year-view spec's "neutral (not red) below zero", chosen at first so that red/green colour blindness would not matter. The user prefers red for paying more, and the legend and tooltip words cover colour blindness.
+- Rejected: keeping negative bars below zero and lining up the kWh and kr zero lines (wastes half the chart height on the kWh side in most years).

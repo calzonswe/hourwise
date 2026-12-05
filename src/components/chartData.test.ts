@@ -4,7 +4,7 @@ import type { MonthRow } from '../calc/year'
 import { translate } from '../i18n'
 import type { Day } from '../calc/types'
 
-const colors = { usage: 'u', line1: 'a', line2: 'b', line3: 'c', grid: 'g', text: 't' }
+const colors = { usage: 'u', line1: 'a', line2: 'b', line3: 'c', bad: 'r', grid: 'g', text: 't' }
 const t = (k: Parameters<typeof translate>[1], v?: Record<string, string | number>) => translate('en', k, v)
 
 const day: Day = {
@@ -94,14 +94,25 @@ const rows: MonthRow[] = [
   { month: '2026-04', status: 'failed', kwh: null, cost: null, difference: null },
 ]
 
-test('monthly: usage bars and saved bars coloured by sign, null for no comparison', () => {
+test('monthly: usage bars, then green saved and red paid-extra bars sharing one slot, all growing up from zero', () => {
   const d = monthlyChartData(rows, colors, t, 'en')
   expect(d.labels).toEqual(['Jan', 'Feb', 'Mar', 'Apr'])
-  expect(d.datasets.map((s) => s.label)).toEqual(['Usage (kWh)', 'Saved (kr)'])
+  expect(d.datasets.map((s) => s.label)).toEqual(['Usage (kWh)', 'Saved (kr)', 'Paid extra (kr)'])
   expect(d.datasets[0].data).toEqual([500, 400, 300, null])
-  expect(d.datasets[1].data).toEqual([120, -30, null, null])
-  expect((d.datasets[1] as unknown as { yAxisID: string }).yAxisID).toBe('kr')
-  expect((d.datasets[1] as unknown as { backgroundColor: string[] }).backgroundColor.slice(0, 2)).toEqual(['c', 'a'])
+  // Saved holds the months that saved; paid extra holds the amount (positive) for months that cost more.
+  expect(d.datasets[1].data).toEqual([120, null, null, null])
+  expect(d.datasets[2].data).toEqual([null, 30, null, null])
+  const ds = d.datasets as unknown as { yAxisID: string; stack: string; backgroundColor: string }[]
+  expect(ds.map((s) => s.yAxisID)).toEqual(['kwh', 'kr', 'kr'])
+  expect(ds.map((s) => s.backgroundColor)).toEqual(['u', 'c', 'r'])
+  // Saved and paid extra share one stack so each month shows one kr bar, beside the usage bar.
+  expect(ds[1].stack).toBe(ds[2].stack)
+  expect(ds[0].stack).not.toBe(ds[1].stack)
+})
+
+test('monthly: Swedish legend for paid extra', () => {
+  const tsv = (k: Parameters<typeof translate>[1], v?: Record<string, string | number>) => translate('sv', k, v)
+  expect(monthlyChartData(rows, colors, tsv, 'sv').datasets[2].label).toBe('Betalt extra (kr)')
 })
 
 test('monthly: Swedish month labels', () => {
@@ -130,7 +141,8 @@ test('monthly tooltip text per status', () => {
 test('monthly: a tie (difference 0) counts as saved', () => {
   const tie: MonthRow[] = [{ month: '2026-05', status: 'ready', kwh: 10, cost: 1, difference: 0 }]
   const d = monthlyChartData(tie, colors, t, 'en')
-  expect((d.datasets[1] as unknown as { backgroundColor: string[] }).backgroundColor).toEqual(['c'])
+  expect(d.datasets[1].data).toEqual([0])
+  expect(d.datasets[2].data).toEqual([null])
   expect(monthlySummary(tie, t, 'en')).toBe('Best month: May, saved 0 kr. 1 of 1 months saved money.')
 })
 

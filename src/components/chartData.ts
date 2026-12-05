@@ -113,9 +113,13 @@ export function hourlySummary(h: Summary['hourly'], t: T): string {
 /** Value for aria-describedby: the id when there is summary text, otherwise nothing. */
 export const describedBy = (summary: string, id: string): string | undefined => (summary ? id : undefined)
 
-/** Month-by-month chart: usage bars (kWh) and a second bar for what hourly metering saved (kr). */
+/**
+ * Month-by-month chart: usage bars (kWh) and, beside each, one kr bar that grows up from zero:
+ * green for what hourly metering saved (a tie counts as saved), red for what it cost extra.
+ * The two kr series share one stack, so each month has exactly one kr bar.
+ */
 export function monthlyChartData(rows: MonthRow[], c: ChartColors, t: T, lang: Lang): Mixed {
-  const saved = rows.map((r) => finiteOrNull(r.difference))
+  const diffs = rows.map((r) => finiteOrNull(r.difference))
   return {
     labels: rows.map((r) => formatMonthName(r.month, lang)),
     datasets: [
@@ -126,15 +130,25 @@ export function monthlyChartData(rows: MonthRow[], c: ChartColors, t: T, lang: L
         yAxisID: 'kwh',
         backgroundColor: c.usage,
         borderRadius: 4,
+        stack: 'kwh',
       },
       {
         type: 'bar' as const,
         label: t('chart.monthly.saved'),
-        data: saved,
+        data: diffs.map((v) => (v !== null && v >= 0 ? v : null)),
         yAxisID: 'kr',
-        // Green when hourly metering saved money (or broke even), blue (neutral, not red) when it cost extra.
-        backgroundColor: saved.map((v) => (v !== null && v < 0 ? c.line1 : c.line3)),
+        backgroundColor: c.line3,
         borderRadius: 4,
+        stack: 'kr',
+      },
+      {
+        type: 'bar' as const,
+        label: t('chart.monthly.paid'),
+        data: diffs.map((v) => (v !== null && v < 0 ? -v : null)),
+        yAxisID: 'kr',
+        backgroundColor: c.bad,
+        borderRadius: 4,
+        stack: 'kr',
       },
     ],
   }
