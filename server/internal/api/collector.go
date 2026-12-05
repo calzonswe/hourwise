@@ -170,7 +170,6 @@ func (h *handlers) collectPass(ctx context.Context) error {
 		return nil
 	}
 	h.d.Log.Info("storage update started")
-	h.setDownloading(0, nil)
 	fetched, skipped := 0, 0
 	err := h.runPass(ctx, &fetched, &skipped)
 	now := h.d.Now()
@@ -280,11 +279,15 @@ func (h *handlers) collectHome(ctx context.Context, home tibber.Home, current st
 	first := h.settings().FirstEmptyMonth[home.ID]
 	var total *int
 	if first != "" {
-		n := monthIndex(current) - monthIndex(first)
+		n := 0
+		for ym := shiftMonth(current, -1); ym > first; ym = shiftMonth(ym, -1) {
+			if !settled[ym] && !handled[ym] {
+				n++
+			}
+		}
 		total = &n
 	}
 	done := 0
-	h.setDownloading(done, total)
 	for ym := shiftMonth(current, -1); first == "" || ym > first; ym = shiftMonth(ym, -1) {
 		if err := h.canContinue(ctx); err != nil {
 			return err
@@ -293,6 +296,7 @@ func (h *handlers) collectHome(ctx context.Context, home tibber.Home, current st
 			*skipped++
 			continue
 		}
+		h.setDownloading(done, total)
 		b, err := h.fetchMonth(ctx, home, ym)
 		if errors.Is(err, period.ErrBadMonth) {
 			return nil // before the earliest supported month
@@ -304,15 +308,17 @@ func (h *handlers) collectHome(ctx context.Context, home tibber.Home, current st
 		if err != nil {
 			return err
 		}
+		// Pace every upstream fetch, also the one that found the end.
+		if err := h.pause(ctx); err != nil {
+			return err
+		}
 		if !ok {
-			return h.saveFirstEmpty(home.ID, ym)
+			h.saveFirstEmpty(home.ID, ym)
+			return nil
 		}
 		*fetched++
 		done++
 		h.setDownloading(done, total)
-		if err := h.pause(ctx); err != nil {
-			return err
-		}
 	}
 	return nil
 }
@@ -327,8 +333,9 @@ func prevStillOpen(prev string, now time.Time) bool {
 }
 
 // saveFirstEmpty remembers where the history starts, merged with the current
-// settings so the on/off switch is kept.
-func (h *handlers) saveFirstEmpty(home, ym string) error {
+// settings so the on/off switch is kept. A failure is a disk problem, not a
+// Tibber problem: it is logged and shown as a write error.
+func (h *handlers) saveFirstEmpty(home, ym string) {
 	h.stMu.Lock()
 	defer h.stMu.Unlock()
 	next := h.st
@@ -338,8 +345,9 @@ func (h *handlers) saveFirstEmpty(home, ym string) error {
 	}
 	next.FirstEmptyMonth[home] = ym
 	if err := h.d.Store.SaveSettings(next); err != nil {
-		return fmt.Errorf("saving first empty month: %w", err)
+		h.d.Log.Errorf("could not save storage settings: %v", err)
+		h.recordWriteError(err)
+		return
 	}
 	h.st = next
-	return nil
 }

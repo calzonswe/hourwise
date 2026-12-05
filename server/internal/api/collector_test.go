@@ -3,12 +3,16 @@ package api
 import (
 	"context"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
 	"github.com/calzonswe/off-peak/server/internal/esett"
+	"github.com/calzonswe/off-peak/server/internal/period"
 	"github.com/calzonswe/off-peak/server/internal/series"
+	"github.com/calzonswe/off-peak/server/internal/storage"
 	"github.com/calzonswe/off-peak/server/internal/tibber"
+	"github.com/sirupsen/logrus"
 )
 
 // historyTibber has data only from firstData onward, like a real account.
@@ -28,8 +32,13 @@ func (h *historyTibber) Consumption(ctx context.Context, id string, from time.Ti
 }
 
 func collectorSetup(t *testing.T) (*Server, *historyTibber, *[]time.Duration) {
+	return collectorSetupE(t, nil)
+}
+
+// collectorSetupE is collectorSetup with a chosen eSett error.
+func collectorSetupE(t *testing.T, esettErr error) (*Server, *historyTibber, *[]time.Duration) {
 	ft, fe, d, _ := completeSetup(t)
-	fe.err = nil
+	fe.err = esettErr
 	// September starts 2026-08-31T22:00Z (Stockholm midnight), August before that.
 	ht := &historyTibber{fakeTibber: ft, firstData: time.Date(2026, 8, 31, 0, 0, 0, 0, time.UTC)}
 	d.Tibber = ht
@@ -113,7 +122,7 @@ func TestRateLimitEndsPass(t *testing.T) {
 	if len(ht.fetched) != 1 {
 		t.Fatalf("kept going after rate limit: %d fetches", len(ht.fetched))
 	}
-	if s.h.collectorStatus().LastError.Code != "rate_limited" {
+	if le := s.h.collectorStatus().LastError; le == nil || le.Code != "rate_limited" {
 		t.Fatal("wrong code")
 	}
 }
@@ -160,4 +169,111 @@ func TestShiftMonth(t *testing.T) {
 	}
 }
 
-var _ = esett.ErrNotPublished
+func TestMemoryCachedMonthIsSavedWhenStorageSwitchedOn(t *testing.T) {
+	s, _, _ := collectorSetup(t)
+	s.h.st.Enabled = false
+	p, _ := period.Month("2026-11", s.h.d.Now())
+	if _, err := s.h.monthResponse(context.Background(), tibber.Home{ID: "h1"}, p, "period:h1:2026-11"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := s.h.d.Store.ReadMonth("h1", "2026-11"); ok {
+		t.Fatal("saved while off")
+	}
+	s.h.st.Enabled = true
+	s.h.collectPass(context.Background())
+	if _, ok := s.h.d.Store.ReadMonth("h1", "2026-11"); !ok {
+		t.Fatal("cached month not written once storage is on")
+	}
+}
+
+func TestOldMonthWithoutProfileIsFinal(t *testing.T) {
+	s, ht, _ := collectorSetupE(t, esett.ErrNotPublished)
+	s.h.collectPass(context.Background())
+	// Oct ended 33 days ago, Nov 3 days ago: Oct is final, Nov is not.
+	oct, _ := s.h.d.Store.ReadMonth("h1", "2026-10")
+	nov, _ := s.h.d.Store.ReadMonth("h1", "2026-11")
+	if !oct.Settled || nov.Settled {
+		t.Fatalf("oct settled=%v nov settled=%v", oct.Settled, nov.Settled)
+	}
+	s.h.d.Cache = newEmptyCache(s.h.d.Now)
+	ht.fetched = nil
+	s.h.collectPass(context.Background())
+	oct0 := time.Date(2026, 10, 1, 0, 0, 0, 0, period.Stockholm)
+	novSeen := false
+	for _, f := range ht.fetched {
+		if f.Before(oct0.AddDate(0, 1, 0)) {
+			t.Fatalf("final month refetched: %s", f)
+		}
+		if f.Equal(oct0.AddDate(0, 1, 0)) {
+			novSeen = true
+		}
+	}
+	if !novSeen {
+		t.Fatal("unsettled month was not refetched")
+	}
+}
+
+func TestMonthEndedFiveDaysAgoWithoutProfileStaysUnsettled(t *testing.T) {
+	ft, fe, d, clk := completeSetup(t)
+	fe.err = esett.ErrNotPublished
+	clk.t = time.Date(2026, 12, 6, 12, 0, 0, 0, period.Stockholm)
+	ht := &historyTibber{fakeTibber: ft, firstData: time.Date(2026, 8, 31, 0, 0, 0, 0, time.UTC)}
+	d.Tibber = ht
+	d, _ = withStore(t, d, true)
+	s := New(d)
+	s.h.sleep = func(ctx context.Context, p time.Duration) error { return ctx.Err() }
+	s.h.collectPass(context.Background())
+	nov, ok := s.h.d.Store.ReadMonth("h1", "2026-11")
+	if !ok || nov.Settled {
+		t.Fatalf("nov ok=%v settled=%v", ok, nov.Settled)
+	}
+}
+
+func TestNoDownloadingStatusOnPureRefresh(t *testing.T) {
+	s, _, _ := collectorSetup(t)
+	s.h.collectPass(context.Background())
+	s.h.d.Cache = newEmptyCache(s.h.d.Now)
+	var seen []*Progress
+	s.h.sleep = func(ctx context.Context, p time.Duration) error {
+		seen = append(seen, s.h.collectorStatus().Downloading)
+		return nil
+	}
+	s.h.collectPass(context.Background())
+	for _, p := range seen {
+		if p != nil {
+			t.Fatalf("downloading shown on refresh: %+v", p)
+		}
+	}
+}
+
+func TestEveryFetchIsPacedAcrossHomes(t *testing.T) {
+	s, ht, pauses := collectorSetup(t)
+	ht.homes = append(ht.homes, tibber.Home{ID: "h2", Address: "x", PriceArea: "SE3", GridArea: "STH"})
+	s.h.collectPass(context.Background())
+	if len(ht.fetched) == 0 || len(*pauses) < len(ht.fetched) {
+		t.Fatalf("%d fetches but %d pauses", len(ht.fetched), len(*pauses))
+	}
+}
+
+func TestSettingsWriteFailureIsAWriteErrorNotAPassError(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("permissions are not enforced for root")
+	}
+	s, _, _ := collectorSetup(t)
+	dir := t.TempDir()
+	store, err := storage.Open(dir, logrus.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.SaveSettings(storage.Settings{Enabled: true})
+	s.h.d.Store = store
+	if err := os.Chmod(dir, 0o500); err != nil { // month files go to dir/homes, settings.json to dir
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(dir, 0o700) })
+	s.h.collectPass(context.Background())
+	st := s.h.collectorStatus()
+	if st.LastError != nil || st.WriteError != "write_failed" {
+		t.Fatalf("%+v", st)
+	}
+}

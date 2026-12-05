@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -149,6 +150,17 @@ func (h *handlers) period(c *gin.Context) {
 // settleWindow is how long after a month ends Tibber and eSett may still
 // correct or add data. Until then the cached month is refreshed hourly.
 const settleWindow = 72 * time.Hour
+
+// finalAfter is when a saved month is treated as final even if it never
+// became complete. Months before eSett profiles exist (before Nov 2023) never
+// get a profile, so without this they would be downloaded again every hour.
+const finalAfter = 30 * 24 * time.Hour
+
+// settledOnDisk decides the Settled flag of a month file: complete (periodTTL
+// 0) or old enough to be final.
+func (h *handlers) settledOnDisk(p period.Period, ttl time.Duration) bool {
+	return ttl == 0 || !h.d.Now().Before(p.To.Add(finalAfter))
+}
 
 // periodTTL decides how long a built period may be cached. 0 means "until
 // restart", which is only safe for a settled, complete month.
@@ -385,7 +397,7 @@ func nonNil[T any](s []T) []T {
 // are returned to the caller, which may fall back to saved data.
 func (h *handlers) monthResponse(ctx context.Context, home tibber.Home, p period.Period, key string) ([]byte, error) {
 	isMonth := p.Label != "last32"
-	return h.fetchOnce(ctx, key, func() ([]byte, time.Duration, error) {
+	b, err := h.fetchOnce(ctx, key, func() ([]byte, time.Duration, error) {
 		on := h.storageOn() && isMonth
 		var saved storage.Month
 		var haveSaved bool
@@ -411,7 +423,7 @@ func (h *handlers) monthResponse(ctx context.Context, home tibber.Home, p period
 		}
 		ttl := h.periodTTL(p, resp)
 		if on && hasConsumption(resp) {
-			if err := h.d.Store.WriteMonth(storage.Month{Home: home.ID, Month: p.Label, FetchedAt: h.d.Now().UTC(), Settled: ttl == 0, Response: b}); err != nil {
+			if err := h.d.Store.WriteMonth(storage.Month{Home: home.ID, Month: p.Label, FetchedAt: h.d.Now().UTC(), Settled: h.settledOnDisk(p, ttl), Response: b}); err != nil {
 				h.d.Log.Errorf("could not save %s %s: %v", home.ID, p.Label, err)
 				h.recordWriteError(err)
 			} else {
@@ -420,6 +432,29 @@ func (h *handlers) monthResponse(ctx context.Context, home tibber.Home, p period
 		}
 		return b, ttl, nil
 	})
+	if err == nil && isMonth && h.storageOn() {
+		h.ensureSaved(home, p, b)
+	}
+	return b, err
+}
+
+// ensureSaved writes a live month to disk when it came from the memory cache
+// (for example viewed while storage was off) and no up-to-date file exists.
+func (h *handlers) ensureSaved(home tibber.Home, p period.Period, b []byte) {
+	var resp periodResponse
+	if json.Unmarshal(b, &resp) != nil || resp.Source.Kind != "live" || !hasConsumption(resp) {
+		return
+	}
+	if saved, ok := h.d.Store.ReadMonth(home.ID, p.Label); ok && (saved.Settled || bytes.Equal(saved.Response, b)) {
+		return
+	}
+	m := storage.Month{Home: home.ID, Month: p.Label, FetchedAt: h.d.Now().UTC(), Settled: h.settledOnDisk(p, h.periodTTL(p, resp)), Response: b}
+	if err := h.d.Store.WriteMonth(m); err != nil {
+		h.d.Log.Errorf("could not save %s %s: %v", home.ID, p.Label, err)
+		h.recordWriteError(err)
+		return
+	}
+	h.clearWriteError()
 }
 
 // recordWriteError marks the storage status so the UI can show that saving
