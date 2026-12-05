@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -83,7 +84,7 @@ func TestCorruptFileIsSetAside(t *testing.T) {
 }
 
 func TestWrongMonthInsideIsCorrupt(t *testing.T) {
-	s, _, _ := open(t)
+	s, dir, hook := open(t)
 	m := month("h-1", "2026-10")
 	s.WriteMonth(m)
 	// rename on disk so file name and content disagree
@@ -92,15 +93,65 @@ func TestWrongMonthInsideIsCorrupt(t *testing.T) {
 	if _, ok := s.ReadMonth("h-1", "2026-11"); ok {
 		t.Fatal("file with wrong month inside accepted")
 	}
+	if _, err := os.Stat(filepath.Join(dir, "homes", "h-1", "2026-11.json.corrupt")); err != nil {
+		t.Fatal("wrong-month file not renamed to .corrupt")
+	}
+	if e := hook.LastEntry(); e == nil || e.Level != logrus.WarnLevel {
+		t.Fatal("no warning logged for wrong-month file")
+	}
 }
 
 func TestUnknownVersionIsMissing(t *testing.T) {
-	s, dir, _ := open(t)
+	s, dir, hook := open(t)
 	p := filepath.Join(dir, "homes", "h-1")
 	os.MkdirAll(p, 0o700)
 	os.WriteFile(filepath.Join(p, "2026-11.json"), []byte(`{"version":99,"home":"h-1","month":"2026-11"}`), 0o600)
 	if _, ok := s.ReadMonth("h-1", "2026-11"); ok {
 		t.Fatal("unknown version accepted")
+	}
+	if e := hook.LastEntry(); e == nil || e.Level != logrus.WarnLevel || !strings.Contains(e.Message, "unknown format version 99") {
+		t.Fatalf("no warning logged for unknown version, last = %+v", e)
+	}
+}
+
+func TestCorruptFileRenameFailureIsLogged(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores directory permissions")
+	}
+	s, dir, hook := open(t)
+	p := filepath.Join(dir, "homes", "h-1")
+	os.MkdirAll(p, 0o700)
+	os.WriteFile(filepath.Join(p, "2026-11.json"), []byte(`not json`), 0o600)
+	// Read-only folder: the file can be read but not renamed.
+	os.Chmod(p, 0o500)
+	t.Cleanup(func() { os.Chmod(p, 0o700) })
+	if _, ok := s.ReadMonth("h-1", "2026-11"); ok {
+		t.Fatal("corrupt file read as valid")
+	}
+	e := hook.LastEntry()
+	if e == nil || e.Level != logrus.WarnLevel || !strings.Contains(e.Message, "could not be renamed") {
+		t.Fatalf("rename failure not logged correctly, last = %+v", e)
+	}
+	if strings.Contains(e.Message, "renamed to .corrupt and") {
+		t.Fatalf("log claims a rename that did not happen: %q", e.Message)
+	}
+	if _, err := os.Stat(filepath.Join(p, "2026-11.json.corrupt")); !os.IsNotExist(err) {
+		t.Fatal(".corrupt file exists although the rename failed")
+	}
+}
+
+func TestSetAsideKeepsFileThatBecameGood(t *testing.T) {
+	s, dir, _ := open(t)
+	// ReadMonth saw a bad file, but a writer has replaced it with a good one
+	// before the rename: the good file must stay where it is.
+	s.WriteMonth(month("h-1", "2026-11"))
+	p := filepath.Join(dir, "homes", "h-1", "2026-11.json")
+	s.setAside(p, "h-1", "2026-11")
+	if _, ok := s.ReadMonth("h-1", "2026-11"); !ok {
+		t.Fatal("good file was moved away")
+	}
+	if _, err := os.Stat(p + ".corrupt"); !os.IsNotExist(err) {
+		t.Fatal("good file renamed to .corrupt")
 	}
 }
 

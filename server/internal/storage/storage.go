@@ -116,9 +116,9 @@ func (s *Store) ReadMonth(home, ym string) (Month, bool) {
 		s.log.Warnf("cannot read %s: %v", p, err)
 		return Month{}, false
 	}
-	var m Month
-	if err := json.Unmarshal(b, &m); err != nil || m.Home != home || m.Month != ym {
-		s.setAside(p)
+	m, err := parseMonth(b, home, ym)
+	if err != nil {
+		s.setAside(p, home, ym)
 		return Month{}, false
 	}
 	if m.Version != formatVersion {
@@ -128,9 +128,39 @@ func (s *Store) ReadMonth(home, ym string) (Month, bool) {
 	return m, true
 }
 
-func (s *Store) setAside(p string) {
+// parseMonth checks that b is a month file for home/ym. It does not check
+// the format version; the caller does that.
+func parseMonth(b []byte, home, ym string) (Month, error) {
+	var m Month
+	if err := json.Unmarshal(b, &m); err != nil {
+		return Month{}, err
+	}
+	if m.Home != home || m.Month != ym {
+		return Month{}, fmt.Errorf("file holds %q/%q, expected %q/%q", m.Home, m.Month, home, ym)
+	}
+	return m, nil
+}
+
+// setAside moves a bad month file to .corrupt. It takes the lock and checks
+// the file again first, because a writer may have replaced it with a good
+// one since ReadMonth looked at it.
+func (s *Store) setAside(p, home, ym string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b, err := os.ReadFile(p)
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	if err == nil {
+		if _, perr := parseMonth(b, home, ym); perr == nil {
+			return
+		}
+	}
+	if err := os.Rename(p, p+".corrupt"); err != nil {
+		s.log.Warnf("%s is unreadable and could not be renamed to .corrupt (%v); it is ignored and will be downloaded again", p, err)
+		return
+	}
 	s.log.Warnf("%s is unreadable; renamed to .corrupt and will be downloaded again", p)
-	os.Rename(p, p+".corrupt")
 }
 
 func (s *Store) WriteMonth(m Month) error {
