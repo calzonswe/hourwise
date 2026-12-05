@@ -163,7 +163,7 @@ To check the live Tibber and eSett field names with your token (`tools/probe`):
 docker run --rm --env-file .env -v "$PWD/tools/probe":/src -w /src golang:1.25-alpine go run .
 ```
 
-UI check with fake data (no token needed): `docker compose -f docker-compose.verify.yml up --build`, then open <http://localhost:3001>.
+UI check with fake data (no token needed): `docker compose -f docker-compose.verify.yml up --build`, then open <http://localhost:3001>. Stop it with `docker compose -f docker-compose.verify.yml down`; it has its own project name (`off-peak-verify`) and data volume, so this never stops or removes the real app.
 
 The page is available in English and Swedish. It follows your browser language on first visit; use the language switch to change it.
 

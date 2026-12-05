@@ -1,4 +1,8 @@
 # Verification only: the app wired to fake Tibber/eSett data. Not for real use.
+# Own project name, so "down" on this file never removes the real app's
+# container (both files live in the same folder).
+name: off-peak-verify
+
 services:
   fakeapis:
     image: golang:1.25-alpine
