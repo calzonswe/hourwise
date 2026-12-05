@@ -15,10 +15,10 @@
 _Update this block at the end of every session._
 
 - **Current task:** All tasks done except the live token check (Task 1 Steps 9–10, Task 24 Step 2)
-- **Last checkpoint:** C (UI) + browser verification with fake data
+- **Last checkpoint:** Final whole-branch review done and fixed; `upgrade/modernize` merged into local `master` on 2026-12-05 (branch deleted). Tests green on merged master.
 - **Open issues:**
   - Live token check pending: the user has no Tibber token yet (decision 2026-12-04). Task 1 Steps 9–10 and Task 24 Step 2 are deferred. If the probe shows different field/type names or 15-minute consumption, adjust Tasks 11/13 in a follow-up commit.
-  - Final whole-branch review pending (Task 24 Step 4).
+  - `master` is NOT pushed to GitHub. The user chose to push only after the live token check passes.
 
 ## Global Constraints
 
