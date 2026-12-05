@@ -107,3 +107,9 @@ Probe run with the real token, plus the schema reference at developer.tibber.com
 - **Chosen (user decision):** a profile value above 5 times the median of its own day is treated as a publishing error and replaced by the average of its nearest normal neighbours. Every replacement is logged and sent to the browser, and the sidebar names the time and both values ("Corrected: …"), in English and Swedish. Transparency is a requirement for this app.
 - **Why 5×:** real household load varies about 1.5× within a day; the error seen was about 150×. Checked on all 38 months of live VBG data (Nov 2023 – Dec 2026): exactly one correction, the known error.
 - **Rejected:** keeping the data as published (one bad value distorted the verdict by 50 kr); smoothing silently (hides a change to the user's numbers).
+
+## 2026-12-05 — Invoice check (November 2026) and the cost label
+
+- The app's cost total was compared with the user's Tibber invoice for November 2026. Energy matched (1,178.6 vs 1,178.71 kWh). The app's 2,876.12 kr equals the invoice's spot price **plus Tibber's per-kWh surcharges ("fasta påslag" 6.00 and "rörliga kostnader" 3.98 öre/kWh)**, incl. VAT: 2,877.90 kr, a 1.78 kr difference. The rest is most likely because the contract is quarter-hour priced while Tibber's API only gives hourly usage.
+- So Tibber's `cost` and price `total` include those surcharges. The label "Total spot cost" was wrong; it is now "Energy cost", and the sidebar note says what it includes and that the monthly fee is not included.
+- The verdict is unaffected: a constant per-kWh surcharge is in both your cost and the monthly-average comparison, so it cancels out.

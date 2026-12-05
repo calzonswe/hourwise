@@ -93,7 +93,7 @@ Set `LOG_LEVEL=debug` in `.env` for more detail, then run `docker compose up -d`
 
 ## Known limitations
 
-- Off-peak has so far been tested against **fake Tibber and eSett data only**. The live check against the real APIs (`tools/probe`) will be run once a Tibber token is available. Until then, treat the numbers as unverified and compare "Total spot cost" with your Tibber invoice.
+- Checked against real Tibber and eSett data and a real invoice (November 2026): "Energy cost" matched the invoice's spot price plus per-kWh surcharges, incl. VAT, within 2 kr. The monthly fee is not part of it. Tibber only provides hourly usage, so on a quarter-hour contract the app can differ from the invoice by a few kronor.
 - Data resolution is **hourly** by default. Whether 15-minute data is supported has not been checked against the live API.
 
 ## Security

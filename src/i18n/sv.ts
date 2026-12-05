@@ -31,9 +31,10 @@ export const sv: { [K in keyof typeof en]: string } = {
   'metrics.used': 'Förbrukning',
   'metrics.yourPrice': 'Ditt snittpris',
   'metrics.areaPrice': 'Områdets snittpris',
-  'metrics.totalCost': 'Total spotkostnad',
+  'metrics.totalCost': 'Energikostnad',
   'metrics.coverage': 'Baserat på {covered} av {expected} dagar',
-  'metrics.vatNote': 'Alla belopp inkluderar moms.',
+  'metrics.vatNote':
+    'Alla belopp inkluderar moms. Energikostnaden är spotpriset plus Tibbers påslag per kWh; månadsavgiften ingår inte.',
   'metrics.correctedOne':
     'Korrigerat: eSetts områdesprofil hade ett uppenbart fel {when} ({original} i stället för ungefär {replacement}). Värdet ersattes med snittet av värdena runt omkring.',
   'metrics.correctedMany':

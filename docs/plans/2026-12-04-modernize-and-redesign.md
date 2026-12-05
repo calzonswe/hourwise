@@ -14,10 +14,9 @@
 
 _Update this block at the end of every session._
 
-- **Current task:** Live token check done (Task 1 Steps 9–10 and Task 24 Step 2), on branch `fix/live-tibber-api`. eSett spike smoothing with a visible note added (user decision). Open: the user compares "Total spot cost" with the invoice.
+- **Current task:** Live token check done (Task 1 Steps 9–10 and Task 24 Step 2), on branch `fix/live-tibber-api`. eSett spike smoothing with a visible note added (user decision). Invoice check done (within 1.78 kr); cost label renamed to "Energy cost". Next: full-year view (brainstorming), then local data storage (brainstorming).
 - **Last checkpoint:** Live check: three server fixes (deprecated fields, 744-item paging, hour alignment), verified against live data. See decisions.md 2026-12-05 "R1 done".
 - **Open issues:**
-  - Invoice comparison for November 2026 (app: "Total spot cost" 2,876 kr) not yet confirmed by the user.
   - Neither `master` nor `fix/live-tibber-api` is pushed to GitHub; push after the user is satisfied.
 
 ## Global Constraints

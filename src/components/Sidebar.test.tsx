@@ -100,3 +100,22 @@ test('no correction note when nothing was changed', () => {
   )
   expect(screen.queryByText(/Corrected:/)).not.toBeInTheDocument()
 })
+
+// Checked against the November 2026 invoice: Tibber's cost is spot price plus
+// Tibber's per-kWh surcharges, incl. VAT, without the monthly fee.
+test('the cost is labelled for what it contains', () => {
+  show(base)
+  expect(screen.getByText('Energy cost')).toBeInTheDocument()
+  expect(screen.queryByText(/spot cost/i)).not.toBeInTheDocument()
+  expect(
+    screen.getByText("All amounts include VAT. Energy cost is the spot price plus Tibber's per-kWh surcharges; the monthly fee is not included.")
+  ).toBeInTheDocument()
+})
+
+test('Swedish cost label', () => {
+  show(base, 'sv')
+  expect(screen.getByText('Energikostnad')).toBeInTheDocument()
+  expect(
+    screen.getByText('Alla belopp inkluderar moms. Energikostnaden är spotpriset plus Tibbers påslag per kWh; månadsavgiften ingår inte.')
+  ).toBeInTheDocument()
+})

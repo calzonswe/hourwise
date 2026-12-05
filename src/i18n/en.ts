@@ -29,9 +29,10 @@ export const en = {
   'metrics.used': 'Energy used',
   'metrics.yourPrice': 'Your average price',
   'metrics.areaPrice': 'Area average price',
-  'metrics.totalCost': 'Total spot cost',
+  'metrics.totalCost': 'Energy cost',
   'metrics.coverage': 'Based on {covered} of {expected} days',
-  'metrics.vatNote': 'All amounts include VAT.',
+  'metrics.vatNote':
+    "All amounts include VAT. Energy cost is the spot price plus Tibber's per-kWh surcharges; the monthly fee is not included.",
   'metrics.correctedOne':
     "Corrected: eSett's area profile had an obvious error on {when} ({original} instead of about {replacement}). It was replaced with the average of the values around it.",
   'metrics.correctedMany':

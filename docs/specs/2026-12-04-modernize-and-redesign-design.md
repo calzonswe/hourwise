@@ -166,7 +166,7 @@ period menu (*Month* / *Last 32 days*) · `EN | SV` · About
   - If the comparison can't be computed: "Comparison not available yet – area
     data for this period isn't published", with your own numbers still shown.
   - Four key numbers: energy used (kWh), your average price (kr/kWh), area
-    average price (kr/kWh), total spot cost (kr).
+    average price (kr/kWh), energy cost (kr; spot price plus Tibber's per-kWh surcharges, incl. VAT, excl. monthly fee — renamed from "total spot cost" after the 2026-12-05 invoice check).
   - Data-coverage note when relevant: "Based on 27 of 30 days".
 - Main column: two chart cards.
   1. **Day by day:** daily usage as bars, and two lines: your average price per
