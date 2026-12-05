@@ -474,7 +474,17 @@ func (h *handlers) monthResponse(ctx context.Context, home tibber.Home, p period
 			saved, haveSaved = h.d.Store.ReadMonth(home.ID, p.Label)
 			if haveSaved && saved.Settled {
 				b, err := withSource(saved.Response, source{Kind: "saved-settled"})
-				return b, 0, err
+				if err == nil {
+					return b, 0, nil
+				}
+				// Unusable content: set it aside and fetch live instead of
+				// failing on every request.
+				if serr := h.d.Store.SetAsideMonth(home.ID, p.Label); serr != nil {
+					h.d.Log.Warnf("saved %s %s is unreadable (%v) and could not be set aside: %v; fetching live", home.ID, p.Label, err, serr)
+				} else {
+					h.d.Log.Warnf("saved %s %s is unreadable (%v); set aside as .corrupt, fetching live", home.ID, p.Label, err)
+				}
+				haveSaved = false
 			}
 		}
 		resp, es, err := h.buildPeriod(ctx, home, p)

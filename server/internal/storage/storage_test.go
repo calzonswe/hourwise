@@ -238,3 +238,23 @@ func TestHomeIDs(t *testing.T) {
 		t.Fatalf("ids = %v", ids)
 	}
 }
+
+func TestSetAsideMonth(t *testing.T) {
+	s, dir, _ := open(t)
+	s.WriteMonth(month("h1", "2026-11"))
+	if err := s.SetAsideMonth("h1", "2026-11"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "homes", "h1", "2026-11.json.corrupt")); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := s.ReadMonth("h1", "2026-11"); ok {
+		t.Fatal("still readable")
+	}
+	if err := s.SetAsideMonth("h1", "2026-11"); err != nil {
+		t.Fatalf("missing file: %v", err)
+	}
+	if err := s.SetAsideMonth("../x", "2026-11"); err != ErrBadHome {
+		t.Fatalf("bad id: %v", err)
+	}
+}

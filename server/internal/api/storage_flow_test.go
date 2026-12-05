@@ -263,3 +263,45 @@ func TestWriteFailureIsLoggedAndRequestSucceeds(t *testing.T) {
 		t.Fatal("no error log for failed save")
 	}
 }
+
+// A settled file whose response cannot be read is set aside and the month is
+// fetched live (and saved again) instead of failing every time.
+func TestUnreadableSettledResponseIsSetAside(t *testing.T) {
+	ft, _, d, _ := completeSetup(t)
+	log, hook := newTestLogger()
+	d.Log = log
+	dir := t.TempDir()
+	st, err := storage.Open(dir, logrus.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.SaveSettings(storage.Settings{Enabled: true})
+	d.Store = st
+	if err := st.WriteMonth(storage.Month{Home: "h1", Month: "2026-11", FetchedAt: time.Now(), Settled: true, Response: json.RawMessage(`[1,2]`)}); err != nil {
+		t.Fatal(err)
+	}
+	before := ft.dataCalls
+	var r srcResp
+	rec := get(t, NewRouter(d), novPath)
+	decode(t, rec.Body.String(), &r)
+	if rec.Code != 200 || r.Source.Kind != "live" || ft.dataCalls == before {
+		t.Fatalf("%d %+v", rec.Code, r.Source)
+	}
+	m, ok := st.ReadMonth("h1", "2026-11")
+	if !ok || !strings.Contains(string(m.Response), `"consumption"`) {
+		t.Fatal("not saved again")
+	}
+	matches, _ := filepath.Glob(filepath.Join(dir, "homes", "h1", "2026-11.json.corrupt"))
+	if len(matches) != 1 {
+		t.Fatal("bad file not set aside")
+	}
+	warned := false
+	for _, e := range hook.AllEntries() {
+		if e.Level == logrus.WarnLevel && strings.Contains(e.Message, "set aside") {
+			warned = true
+		}
+	}
+	if !warned {
+		t.Fatal("no warning")
+	}
+}

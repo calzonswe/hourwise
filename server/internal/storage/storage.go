@@ -163,6 +163,21 @@ func (s *Store) setAside(p, home, ym string) {
 	s.log.Warnf("%s is unreadable; renamed to .corrupt and will be downloaded again", p)
 }
 
+// SetAsideMonth moves a month file whose content the caller cannot use to
+// .corrupt, so it is downloaded again. A missing file is not an error.
+func (s *Store) SetAsideMonth(home, ym string) error {
+	p, err := s.monthPath(home, ym)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := os.Rename(p, p+".corrupt"); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
 func (s *Store) WriteMonth(m Month) error {
 	p, err := s.monthPath(m.Home, m.Month)
 	if err != nil {
