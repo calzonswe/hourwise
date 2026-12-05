@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -286,6 +287,12 @@ func TestCachedResponseNeverOverwritesExistingFile(t *testing.T) {
 		t.Fatalf("setup: ok=%v settled=%v", ok, m.Settled)
 	}
 	m.FetchedAt = m.FetchedAt.Add(-30 * time.Minute)
+	// A different body than the cached response, so a rewrite would show.
+	other, err := withSource(m.Response, source{Kind: "saved", Reason: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Response = other
 	if err := s.h.d.Store.WriteMonth(m); err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +303,7 @@ func TestCachedResponseNeverOverwritesExistingFile(t *testing.T) {
 		}
 	}
 	got, _ := s.h.d.Store.ReadMonth("h1", "2026-12")
-	if !got.FetchedAt.Equal(m.FetchedAt) {
+	if !got.FetchedAt.Equal(m.FetchedAt) || !bytes.Equal(got.Response, m.Response) {
 		t.Fatalf("file rewritten from cache: %s -> %s", m.FetchedAt, got.FetchedAt)
 	}
 }
