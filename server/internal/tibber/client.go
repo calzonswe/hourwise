@@ -120,10 +120,42 @@ func (c *Client) Homes(ctx context.Context) ([]Home, error) {
 	return homes, nil
 }
 
+// maxPage is Tibber's cap on items per request: 744 (31 days) for HOURLY and
+// 672 (7 days) for QUARTER_HOURLY prices. Longer ranges are fetched in pages.
+func (r Resolution) maxPage() int {
+	if r == QuarterHourly {
+		return 672
+	}
+	return 744
+}
+
+// paged splits count slots starting at from into requests no larger than
+// Tibber's cap and joins the results in order. Pages are cut by time, not by
+// the nodes returned, so a page with missing nodes cannot shift the next one.
+func paged[T any](res Resolution, from time.Time, count int, fetch func(from time.Time, count int) ([]T, error)) ([]T, error) {
+	var all []T
+	for done := 0; done < count; {
+		n := min(count-done, res.maxPage())
+		page, err := fetch(from.Add(time.Duration(done)*res.Step()), n)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, page...)
+		done += n
+	}
+	return all, nil
+}
+
 func (c *Client) Consumption(ctx context.Context, homeID string, from time.Time, count int, res Resolution) ([]series.Consumption, error) {
 	if err := checkResolution(res); err != nil {
 		return nil, err
 	}
+	return paged(res, from, count, func(from time.Time, count int) ([]series.Consumption, error) {
+		return c.consumptionPage(ctx, homeID, from, count, res)
+	})
+}
+
+func (c *Client) consumptionPage(ctx context.Context, homeID string, from time.Time, count int, res Resolution) ([]series.Consumption, error) {
 	var out struct {
 		Viewer struct {
 			Home *struct {
@@ -157,6 +189,12 @@ func (c *Client) Prices(ctx context.Context, homeID string, from time.Time, coun
 	if err := checkResolution(res); err != nil {
 		return nil, err
 	}
+	return paged(res, from, count, func(from time.Time, count int) ([]series.Price, error) {
+		return c.pricesPage(ctx, homeID, from, count, res)
+	})
+}
+
+func (c *Client) pricesPage(ctx context.Context, homeID string, from time.Time, count int, res Resolution) ([]series.Price, error) {
 	var out struct {
 		Viewer struct {
 			Home *struct {

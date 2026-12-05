@@ -3,6 +3,7 @@ package tibber
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -223,5 +224,68 @@ func TestConsumptionSkipsNodesWithoutStart(t *testing.T) {
 	n, err := c.Consumption(context.Background(), "h1", time.Now(), 24, Hourly)
 	if err != nil || len(n) != 1 || *n[0].KWh != 2 {
 		t.Fatalf("n=%+v err=%v", n, err)
+	}
+}
+
+// Tibber caps one request at 744 hourly items (31 days). Longer periods, such
+// as "last 32 days" (768 h) or a 31-day month with the autumn clock change
+// (745 h), must be fetched in pages or the end of the period goes missing.
+func TestLongRangesArePaged(t *testing.T) {
+	from := time.Date(2026, 11, 2, 23, 0, 0, 0, time.UTC)
+	for _, kind := range []string{"consumption", "prices"} {
+		t.Run(kind, func(t *testing.T) {
+			var reqs []captured
+			s := server(t, func(w http.ResponseWriter, req captured, _ string) {
+				reqs = append(reqs, req)
+				afterRaw, _ := base64.StdEncoding.DecodeString(req.Variables["after"].(string))
+				after, _ := time.Parse("2006-01-02T15:04:05.000Z", string(afterRaw))
+				start := after.Add(time.Millisecond)
+				var nodes []string
+				for i := 0; i < int(req.Variables["first"].(float64)); i++ {
+					ts := start.Add(time.Duration(i) * time.Hour).Format(time.RFC3339)
+					if kind == "consumption" {
+						nodes = append(nodes, `{"from":"`+ts+`","consumption":1,"cost":2}`)
+					} else {
+						nodes = append(nodes, `{"startsAt":"`+ts+`","total":2}`)
+					}
+				}
+				list := strings.Join(nodes, ",")
+				if kind == "consumption" {
+					io.WriteString(w, `{"data":{"viewer":{"home":{"consumption":{"nodes":[`+list+`]}}}}}`)
+				} else {
+					io.WriteString(w, `{"data":{"viewer":{"home":{"currentSubscription":{"priceInfoRange":{"nodes":[`+list+`]}}}}}}`)
+				}
+			})
+			c, _ := newClient(s.URL)
+			var starts []time.Time
+			if kind == "consumption" {
+				n, err := c.Consumption(context.Background(), "h1", from, 768, Hourly)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, x := range n {
+					starts = append(starts, x.Start)
+				}
+			} else {
+				n, err := c.Prices(context.Background(), "h1", from, 768, Hourly)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, x := range n {
+					starts = append(starts, x.Start)
+				}
+			}
+			if len(reqs) != 2 || reqs[0].Variables["first"] != float64(744) || reqs[1].Variables["first"] != float64(24) {
+				t.Fatalf("want 2 requests of 744 and 24, got %d: %+v", len(reqs), reqs)
+			}
+			if len(starts) != 768 {
+				t.Fatalf("got %d nodes, want 768", len(starts))
+			}
+			for i, s := range starts {
+				if !s.Equal(from.Add(time.Duration(i) * time.Hour)) {
+					t.Fatalf("node %d starts %v, want %v", i, s, from.Add(time.Duration(i)*time.Hour))
+				}
+			}
+		})
 	}
 }
