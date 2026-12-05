@@ -56,7 +56,7 @@ func gql(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 			kwh := homeKWh(t)
-			nodes = append(nodes, map[string]any{"from": t.In(stockholm).Format(time.RFC3339), "consumption": round(kwh, 3), "unitCost": round(kwh*price(t), 4)})
+			nodes = append(nodes, map[string]any{"from": t.In(stockholm).Format(time.RFC3339), "consumption": round(kwh, 3), "cost": round(kwh*price(t), 4)})
 		}
 		writeData(w, map[string]any{"viewer": map[string]any{"home": map[string]any{"consumption": map[string]any{"nodes": nodes}}}})
 	default:
@@ -69,7 +69,7 @@ func gql(w http.ResponseWriter, r *http.Request) {
 			}
 			nodes = append(nodes, map[string]any{"startsAt": t.In(stockholm).Format(time.RFC3339), "total": round(price(t), 4)})
 		}
-		writeData(w, map[string]any{"viewer": map[string]any{"home": map[string]any{"currentSubscription": map[string]any{"priceInfo": map[string]any{"range": map[string]any{"nodes": nodes}}}}}})
+		writeData(w, map[string]any{"viewer": map[string]any{"home": map[string]any{"currentSubscription": map[string]any{"priceInfoRange": map[string]any{"nodes": nodes}}}}})
 	}
 }
 

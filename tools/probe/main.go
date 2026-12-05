@@ -43,10 +43,10 @@ func main() {
 	section("Enum values for energy resolution")
 	fmt.Println(gql(token, `{ __type(name: "EnergyResolution") { enumValues { name } } }`))
 
-	section("PriceInfo fields and arguments (look for range: resolution, after, first)")
-	fmt.Println(gql(token, `{ __type(name: "PriceInfo") { fields { name args { name type { name kind ofType { name kind } } } } } }`))
+	section("Subscription fields and arguments (look for priceInfoRange: resolution, after, first)")
+	fmt.Println(gql(token, `{ __type(name: "Subscription") { fields { name args { name type { name kind ofType { name kind } } } } } }`))
 
-	section("Consumption node fields (look for unitCost / cost)")
+	section("Consumption node fields (look for cost)")
 	fmt.Println(gql(token, `{ __type(name: "Consumption") { fields { name } } }`))
 
 	section("Viewer.home argument type")
@@ -81,11 +81,11 @@ func main() {
 
 	for _, res := range []string{"HOURLY", "QUARTER_HOURLY"} {
 		section("Consumption sample, resolution " + res)
-		q := fmt.Sprintf(`{ viewer { home(id: "%s") { consumption(resolution: %s, after: "%s", first: 8) { nodes { from to consumption unitCost cost } } } } }`, home.ID, res, cursor)
+		q := fmt.Sprintf(`{ viewer { home(id: "%s") { consumption(resolution: %s, after: "%s", first: 8) { nodes { from to consumption cost } } } } }`, home.ID, res, cursor)
 		fmt.Println(gql(token, q))
 
 		section("Price sample, resolution " + res)
-		q = fmt.Sprintf(`{ viewer { home(id: "%s") { currentSubscription { priceInfo { range(resolution: %s, after: "%s", first: 8) { nodes { startsAt total } } } } } } }`, home.ID, res, cursor)
+		q = fmt.Sprintf(`{ viewer { home(id: "%s") { currentSubscription { priceInfoRange(resolution: %s, after: "%s", first: 8) { nodes { startsAt total } } } } } }`, home.ID, res, cursor)
 		fmt.Println(gql(token, q))
 	}
 

@@ -72,11 +72,11 @@ const homesQuery = `{ viewer { homes { id address { address1 postalCode city } m
 // two constants above; every user-influenced value goes in as a variable.
 const consumptionQuery = `query Consumption($homeId: ID!, $after: String, $first: Int) {
   viewer { home(id: $homeId) { consumption(resolution: %s, after: $after, first: $first) {
-    nodes { from consumption unitCost } } } } }`
+    nodes { from consumption cost } } } } }`
 
 const pricesQuery = `query Prices($homeId: ID!, $after: String, $first: Int) {
-  viewer { home(id: $homeId) { currentSubscription { priceInfo {
-    range(resolution: %s, after: $after, first: $first) { nodes { startsAt total } } } } } } }`
+  viewer { home(id: $homeId) { currentSubscription {
+    priceInfoRange(resolution: %s, after: $after, first: $first) { nodes { startsAt total } } } } } }`
 
 func (c *Client) Homes(ctx context.Context) ([]Home, error) {
 	var out struct {
@@ -131,7 +131,7 @@ func (c *Client) Consumption(ctx context.Context, homeID string, from time.Time,
 					Nodes []struct {
 						From        time.Time
 						Consumption *float64
-						UnitCost    *float64
+						Cost        *float64
 					}
 				}
 			}
@@ -148,7 +148,7 @@ func (c *Client) Consumption(ctx context.Context, homeID string, from time.Time,
 		if n.From.IsZero() {
 			continue
 		}
-		nodes = append(nodes, series.Consumption{Start: n.From, KWh: n.Consumption, Cost: n.UnitCost})
+		nodes = append(nodes, series.Consumption{Start: n.From, KWh: n.Consumption, Cost: n.Cost})
 	}
 	return nodes, nil
 }
@@ -161,12 +161,10 @@ func (c *Client) Prices(ctx context.Context, homeID string, from time.Time, coun
 		Viewer struct {
 			Home *struct {
 				CurrentSubscription *struct {
-					PriceInfo *struct {
-						Range *struct {
-							Nodes []struct {
-								StartsAt time.Time
-								Total    *float64
-							}
+					PriceInfoRange *struct {
+						Nodes []struct {
+							StartsAt time.Time
+							Total    *float64
 						}
 					}
 				}
@@ -177,11 +175,11 @@ func (c *Client) Prices(ctx context.Context, homeID string, from time.Time, coun
 		return nil, err
 	}
 	h := out.Viewer.Home
-	if h == nil || h.CurrentSubscription == nil || h.CurrentSubscription.PriceInfo == nil || h.CurrentSubscription.PriceInfo.Range == nil {
+	if h == nil || h.CurrentSubscription == nil || h.CurrentSubscription.PriceInfoRange == nil {
 		return nil, errors.New("tibber returned no price data")
 	}
-	prices := make([]series.Price, 0, len(h.CurrentSubscription.PriceInfo.Range.Nodes))
-	for _, n := range h.CurrentSubscription.PriceInfo.Range.Nodes {
+	prices := make([]series.Price, 0, len(h.CurrentSubscription.PriceInfoRange.Nodes))
+	for _, n := range h.CurrentSubscription.PriceInfoRange.Nodes {
 		if n.Total == nil || n.StartsAt.IsZero() {
 			continue
 		}
