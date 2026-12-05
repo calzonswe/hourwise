@@ -419,3 +419,33 @@ func TestWriteFailureStopsThePass(t *testing.T) {
 		t.Fatal("next pass did not write")
 	}
 }
+
+// An older month saved unsettled (e.g. eSett was down) is refreshed by the
+// next pass, even though it is outside the 72-hour window.
+func TestSavedUnsettledOlderMonthIsRefreshed(t *testing.T) {
+	s, ht, _ := collectorSetup(t)
+	s.h.collectPass(context.Background())
+	sep, ok := s.h.d.Store.ReadMonth("h1", "2026-09")
+	if !ok || !sep.Settled {
+		t.Fatal("setup")
+	}
+	sep.Settled = false
+	sep.FetchedAt = sep.FetchedAt.Add(-48 * time.Hour)
+	if err := s.h.d.Store.WriteMonth(sep); err != nil {
+		t.Fatal(err)
+	}
+	s.h.d.Cache = newEmptyCache(s.h.d.Now)
+	ht.fetched = nil
+	s.h.collectPass(context.Background())
+	sep0 := time.Date(2026, 9, 1, 0, 0, 0, 0, period.Stockholm)
+	seen := false
+	for _, f := range ht.fetched {
+		if f.Equal(sep0) {
+			seen = true
+		}
+	}
+	got, _ := s.h.d.Store.ReadMonth("h1", "2026-09")
+	if !seen || !got.Settled || !got.FetchedAt.After(sep.FetchedAt) {
+		t.Fatalf("not refreshed: fetched=%v settled=%v", seen, got.Settled)
+	}
+}

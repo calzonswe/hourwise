@@ -195,3 +195,14 @@ func TestForeignOriginIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// "enabled" survives a restart: a new Server over the same store reports it.
+func TestEnabledSurvivesRestart(t *testing.T) {
+	passwordDelay = 0
+	_, _, d, _ := completeSetup(t)
+	d, _ = withStore(t, d, false)
+	send(t, NewRouter(d), "PUT", "/api/storage", `{"enabled":true}`, "")
+	if body := get(t, NewRouter(d), "/api/storage").Body.String(); !strings.Contains(body, `"enabled":true`) {
+		t.Fatal(body)
+	}
+}
