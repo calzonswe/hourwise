@@ -32,7 +32,7 @@ type handlers struct {
 	// onEnable runs after storage is switched on; the Server sets it to Wake.
 	onEnable func()
 
-	homesMu   sync.Mutex // guards lastHomes
+	homesMu   sync.Mutex    // guards lastHomes
 	lastHomes []tibber.Home // last list Tibber returned; outlives the 5-min cache
 }
 
