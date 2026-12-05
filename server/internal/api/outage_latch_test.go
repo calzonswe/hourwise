@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/calzonswe/off-peak/server/internal/esett"
-	"github.com/calzonswe/off-peak/server/internal/tibber"
+	"github.com/calzonswe/hourwise/server/internal/esett"
+	"github.com/calzonswe/hourwise/server/internal/tibber"
 	"github.com/sirupsen/logrus/hooks/test"
 )
 

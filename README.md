@@ -1,9 +1,11 @@
-# Off-peak
+# Hourwise
 
 See whether **hourly metering** saved you money compared with a **monthly-average contract**, using your own Tibber data.
 Runs on your own server. Your Tibber token never leaves it.
 
 Works for Swedish Tibber customers (price areas SE1–SE4).
+
+Hourwise started as a fork of [Off-peak](https://github.com/dhogborg/off-peak) by David Högborg, who had the original idea. It has since been largely rebuilt, so it now has its own name.
 
 ## What you need
 
@@ -15,8 +17,8 @@ Works for Swedish Tibber customers (price areas SE1–SE4).
 1. **Get the code**
 
    ```bash
-   git clone https://github.com/calzonswe/off-peak.git
-   cd off-peak
+   git clone https://github.com/calzonswe/hourwise.git
+   cd hourwise
    ```
 
 2. **Create a Tibber token.** Go to <https://developer.tibber.com>, sign in, open *Settings → Access token* and create one. Copy it.
@@ -29,7 +31,7 @@ Works for Swedish Tibber customers (price areas SE1–SE4).
 
    Open `.env` in a text editor and paste your token after `TIBBER_TOKEN=`. Change `HOST_PORT` if port 3000 is taken.
 
-4. **Start Off-peak.**
+4. **Start Hourwise.**
 
    ```bash
    docker compose up -d --build
@@ -75,34 +77,44 @@ Your `.env` is kept. Nothing else needs migrating.
 
 ## Local storage
 
-Off-peak can keep a copy of your consumption and prices on your own server. Then months and years can still be shown when Tibber or eSett cannot be reached, and finished months do not have to be downloaded again.
+Hourwise can keep a copy of your consumption and prices on your own server. Then months and years can still be shown when Tibber or eSett cannot be reached, and finished months do not have to be downloaded again.
 
 - **It starts switched off.** Nothing is saved until you turn it on.
 - **Turn it on:** open **Settings** in the top bar and switch on *Save data on this server*. The app then downloads your whole history slowly in the background (one month every 10 seconds, so Tibber is never hammered) and keeps it up to date every hour. Settings shows the progress.
 - **Switch it off:** the app stops saving and stops using the saved copy, but the files stay. *Delete saved data* in Settings removes them (it asks first, and cannot be undone).
 - **Password:** if you set `SETTINGS_PASSWORD` in `.env`, switching storage and deleting ask for it. If it is blank or missing, there is no password and anyone who can open the page can change these settings. Any characters work, also å, ä and ö; spaces at the start or end are ignored (in `.env` and when you type it). After changing `.env`, run `docker compose up -d`.
-- **Where the files are:** in a Docker volume called `off-peak-data` (mounted at `/data` inside the container). Run `docker volume inspect off-peak-data` to see where it lives on disk. About 100 KB per month.
+- **Where the files are:** in a Docker volume called `hourwise-data` (mounted at `/data` inside the container). Run `docker volume inspect hourwise-data` to see where it lives on disk. About 100 KB per month.
 - **Careful:** `docker compose down -v` (with `-v`) **deletes the volume and all saved data**. Plain `docker compose down` does not.
 - **Not encrypted:** the files are plain text (JSON). Protect the server itself.
 - If the disk is full or `/data` cannot be written, the app keeps working without saving and Settings says so.
 
-## Backup and restore
+## Moving from the old Off-peak name
 
-Your saved data is in the `off-peak-data` volume. Keep a copy of your `.env` as well (it holds your Tibber token and password; treat it like a password).
-
-**Backup** (writes `off-peak-data-<today>.tar.gz` into the folder you are in):
+Earlier versions were called Off-peak and kept their data in a volume called `off-peak-data`. Hourwise uses `hourwise-data`, which starts empty. To bring your saved data along, run this once (it only reads the old volume and leaves it untouched):
 
 ```bash
-docker run --rm -v off-peak-data:/data:ro -v "$PWD":/backup alpine tar czf /backup/off-peak-data-$(date +%F).tar.gz -C /data .
+docker run --rm -v off-peak-data:/from:ro -v hourwise-data:/to alpine sh -c 'cp -a /from/. /to/ && chown -R 10001 /to'
 ```
 
-The backup file is created owned by root. To own it yourself: `sudo chown $USER off-peak-data-*.tar.gz`.
+Then start Hourwise as usual. When you are happy that everything is there, you can remove the old volume with `docker volume rm off-peak-data` (this cannot be undone). If you skip the copy, switch storage on in Settings and the history is downloaded again.
+
+## Backup and restore
+
+Your saved data is in the `hourwise-data` volume. Keep a copy of your `.env` as well (it holds your Tibber token and password; treat it like a password).
+
+**Backup** (writes `hourwise-data-<today>.tar.gz` into the folder you are in):
+
+```bash
+docker run --rm -v hourwise-data:/data:ro -v "$PWD":/backup alpine tar czf /backup/hourwise-data-$(date +%F).tar.gz -C /data .
+```
+
+The backup file is created owned by root. To own it yourself: `sudo chown $USER hourwise-data-*.tar.gz`.
 
 **Restore** (replaces everything in the volume with the backup; replace `YYYY-MM-DD` with the date in the file name). The command first checks that the backup file exists and can be read; if not, it stops and changes nothing:
 
 ```bash
 docker compose stop
-docker run --rm -v off-peak-data:/data -v "$PWD":/backup alpine sh -c 'f=/backup/off-peak-data-YYYY-MM-DD.tar.gz; test -f "$f" && tar tzf "$f" >/dev/null && find /data -mindepth 1 -delete && tar xzf "$f" -C /data && chown -R 10001 /data'
+docker run --rm -v hourwise-data:/data -v "$PWD":/backup alpine sh -c 'f=/backup/hourwise-data-YYYY-MM-DD.tar.gz; test -f "$f" && tar tzf "$f" >/dev/null && find /data -mindepth 1 -delete && tar xzf "$f" -C /data && chown -R 10001 /data'
 docker compose up -d
 ```
 
@@ -125,13 +137,13 @@ View them with `docker compose logs -f`. Every problem leaves one clear line, fo
 | `storage update stopped: …` | The background download hit an error (for example Tibber unreachable) | It tries again at the next hourly pass; Settings shows when |
 | `esett profile missing for <area> <period>: <reason>` | Area data not published yet | Normal for the most recent days; the page says so |
 
-After a successful start you will see `off-peak started, version <v>, listening on :8080`.
+After a successful start you will see `hourwise started, version <v>, listening on :8080`.
 
 Set `LOG_LEVEL=debug` in `.env` for more detail, then run `docker compose up -d` to apply it.
 
 ## What happens when…
 
-- **…the server restarts or loses power?** Docker starts Off-peak again automatically (`restart: unless-stopped`). The in-memory cache is simply rebuilt. With storage on, the background download continues where it stopped (progress is simply the files on disk); half-written files are cleaned up at start.
+- **…the server restarts or loses power?** Docker starts Hourwise again automatically (`restart: unless-stopped`). The in-memory cache is simply rebuilt. With storage on, the background download continues where it stopped (progress is simply the files on disk); half-written files are cleaned up at start.
 - **…Tibber is down (or the internet)?** With storage switched on, every saved month and the last 32 days (if those months are saved) are still shown, with a note *Saved data from …*. This also works after a restart during the outage; the home picker then shows the home ID instead of the address. With storage off, months you already opened since the last start stay visible; others show *Try again*. If Tibber rejects the token, the setup screen is shown either way.
 - **…the area data is late?** Your own numbers are shown; the comparison appears once eSett publishes.
 
@@ -142,7 +154,7 @@ Set `LOG_LEVEL=debug` in `.env` for more detail, then run `docker compose up -d`
 
 ## Security
 
-- Keep Off-peak on your home network or behind your reverse proxy with authentication. Anyone who can open the page can see your consumption.
+- Keep Hourwise on your home network or behind your reverse proxy with authentication. Anyone who can open the page can see your consumption.
 - **Do not expose it directly to the internet.** The settings password is a small safeguard for a home network, not a login: the 1 second delay after a wrong password only slows down guessing one attempt at a time. If you want access from outside, put it behind a reverse proxy with its own login.
 - **Reverse proxy:** it must pass on the original `Host` header (most do by default; in nginx: `proxy_set_header Host $host;`). The app refuses settings changes whose `Origin` (the address of the page sending it) does not match the `Host` (the address the request was sent to); this blocks ordinary requests sent by other websites. If switching storage in Settings fails behind a proxy, check this first.
 - **It does not stop "DNS rebinding":** a trick where a harmful website makes its own name point at your server, so your browser treats the app as part of that website. If your network is not fully trusted (guests, shared Wi-Fi), set `SETTINGS_PASSWORD`: such a page cannot know it, so it cannot switch storage or delete saved data. It can still read your consumption, like anyone who can open the page.
@@ -162,9 +174,9 @@ make -C server test      # Go tests only (also run inside Docker)
 
 ```bash
 yarn build               # the Go server serves the built page from build/
-make -C server build     # writes server/bin/offpeak
+make -C server build     # writes server/bin/hourwise
 set -a; . ./.env; set +a
-./server/bin/offpeak -static build
+./server/bin/hourwise -static build
 ```
 
 (`yarn dev` then proxies to it. No Go installed? Run it in Docker instead: `docker run --rm -p 8080:8080 --env-file .env -v "$PWD":/src -w /src/server golang:1.25-alpine go run . -static ../build`; it listens on :8080.)
@@ -175,7 +187,7 @@ To check the live Tibber and eSett field names with your token (`tools/probe`):
 docker run --rm --env-file .env -v "$PWD/tools/probe":/src -w /src golang:1.25-alpine go run .
 ```
 
-UI check with fake data (no token needed): `docker compose -f docker-compose.verify.yml up --build`, then open <http://localhost:3001>. Stop it with `docker compose -f docker-compose.verify.yml down`; it has its own project name (`off-peak-verify`) and data volume, so this never stops or removes the real app.
+UI check with fake data (no token needed): `docker compose -f docker-compose.verify.yml up --build`, then open <http://localhost:3001>. Stop it with `docker compose -f docker-compose.verify.yml down`; it has its own project name (`hourwise-verify`) and data volume, so this never stops or removes the real app.
 
 The page is available in English and Swedish. It follows your browser language on first visit; use the language switch to change it.
 

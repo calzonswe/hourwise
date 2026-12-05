@@ -1,4 +1,4 @@
-module github.com/calzonswe/off-peak/server
+module github.com/calzonswe/hourwise/server
 
 go 1.25.0
 

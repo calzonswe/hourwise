@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/calzonswe/off-peak/server/internal/esett"
-	"github.com/calzonswe/off-peak/server/internal/period"
-	"github.com/calzonswe/off-peak/server/internal/series"
-	"github.com/calzonswe/off-peak/server/internal/tibber"
+	"github.com/calzonswe/hourwise/server/internal/esett"
+	"github.com/calzonswe/hourwise/server/internal/period"
+	"github.com/calzonswe/hourwise/server/internal/series"
+	"github.com/calzonswe/hourwise/server/internal/tibber"
 )
 
 const novPath = "/api/period?home=h1&month=2026-11"

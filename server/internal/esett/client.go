@@ -14,8 +14,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/calzonswe/off-peak/server/internal/period"
-	"github.com/calzonswe/off-peak/server/internal/series"
+	"github.com/calzonswe/hourwise/server/internal/period"
+	"github.com/calzonswe/hourwise/server/internal/series"
 )
 
 const DefaultEndpoint = "https://api.opendata.esett.com"

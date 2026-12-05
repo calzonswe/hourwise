@@ -1,4 +1,4 @@
-// Command off-peak serves the Off-peak web app and its API.
+// Command hourwise serves the Hourwise web app and its API.
 package main
 
 import (
@@ -11,12 +11,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/calzonswe/off-peak/server/internal/api"
-	"github.com/calzonswe/off-peak/server/internal/cache"
-	"github.com/calzonswe/off-peak/server/internal/config"
-	"github.com/calzonswe/off-peak/server/internal/esett"
-	"github.com/calzonswe/off-peak/server/internal/storage"
-	"github.com/calzonswe/off-peak/server/internal/tibber"
+	"github.com/calzonswe/hourwise/server/internal/api"
+	"github.com/calzonswe/hourwise/server/internal/cache"
+	"github.com/calzonswe/hourwise/server/internal/config"
+	"github.com/calzonswe/hourwise/server/internal/esett"
+	"github.com/calzonswe/hourwise/server/internal/storage"
+	"github.com/calzonswe/hourwise/server/internal/tibber"
 	"github.com/sirupsen/logrus"
 )
 
@@ -78,7 +78,7 @@ func main() {
 	}()
 
 	go func() {
-		log.Infof("off-peak started, version %s, listening on :%s", version, cfg.Port)
+		log.Infof("hourwise started, version %s, listening on :%s", version, cfg.Port)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.WithError(err).Fatal("server stopped unexpectedly")
 		}

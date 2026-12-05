@@ -4,7 +4,9 @@ import { Icon } from './Icon'
 import './AboutPanel.css'
 
 // AGPL section 13: users of the running service must be able to get the source.
-const SOURCE_URL = 'https://github.com/calzonswe/off-peak'
+const SOURCE_URL = 'https://github.com/calzonswe/hourwise'
+// Hourwise started as a fork of this project; credit kept as the AGPL asks.
+const ORIGIN_URL = 'https://github.com/dhogborg/off-peak'
 
 /** Side sheet that enters and leaves along the same path (from the right). */
 export function AboutPanel({ open, version, onClose }: { open: boolean; version: string; onClose: () => void }) {
@@ -45,6 +47,12 @@ export function AboutPanel({ open, version, onClose }: { open: boolean; version:
           {t('about.license')}{' '}
           <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
             {SOURCE_URL.replace('https://', '')}
+          </a>
+        </p>
+        <p className="about-meta">
+          {t('about.credit')}{' '}
+          <a href={ORIGIN_URL} target="_blank" rel="noopener noreferrer">
+            {ORIGIN_URL.replace('https://', '')}
           </a>
         </p>
         <p className="about-meta">{t('about.version', { version })}</p>

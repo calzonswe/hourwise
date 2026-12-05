@@ -1,4 +1,4 @@
-// Package config reads Off-peak's settings from environment variables.
+// Package config reads Hourwise's settings from environment variables.
 package config
 
 import (

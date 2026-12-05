@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/calzonswe/off-peak/server/internal/cache"
-	"github.com/calzonswe/off-peak/server/internal/esett"
-	"github.com/calzonswe/off-peak/server/internal/period"
-	"github.com/calzonswe/off-peak/server/internal/series"
-	"github.com/calzonswe/off-peak/server/internal/tibber"
+	"github.com/calzonswe/hourwise/server/internal/cache"
+	"github.com/calzonswe/hourwise/server/internal/esett"
+	"github.com/calzonswe/hourwise/server/internal/period"
+	"github.com/calzonswe/hourwise/server/internal/series"
+	"github.com/calzonswe/hourwise/server/internal/tibber"
 	"github.com/gin-gonic/gin"
 )
 

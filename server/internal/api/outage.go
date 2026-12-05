@@ -6,9 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/calzonswe/off-peak/server/internal/esett"
-	"github.com/calzonswe/off-peak/server/internal/series"
-	"github.com/calzonswe/off-peak/server/internal/tibber"
+	"github.com/calzonswe/hourwise/server/internal/esett"
+	"github.com/calzonswe/hourwise/server/internal/series"
+	"github.com/calzonswe/hourwise/server/internal/tibber"
 )
 
 // outageLatch is how long a service that just failed as unreachable is left

@@ -11,7 +11,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
   }
 
   componentDidCatch(error: unknown) {
-    console.error('Off-peak crashed:', error)
+    console.error('Hourwise crashed:', error)
   }
 
   render() {

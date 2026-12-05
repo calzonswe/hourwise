@@ -38,4 +38,4 @@ jobs:
     needs: [frontend, server]
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t off-peak:ci .
+      - run: docker build -t hourwise:ci .

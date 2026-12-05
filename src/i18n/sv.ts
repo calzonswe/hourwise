@@ -1,7 +1,7 @@
 import type { en } from './en'
 
 export const sv: { [K in keyof typeof en]: string } = {
-  'app.name': 'Off-peak',
+  'app.name': 'Hourwise',
   'nav.previousMonth': 'Föregående månad',
   'nav.nextMonth': 'Nästa månad',
   'nav.previousYear': 'Föregående år',
@@ -16,14 +16,15 @@ export const sv: { [K in keyof typeof en]: string } = {
   'home.label': 'Hem',
   'language.label': 'Språk',
   'about.open': 'Om',
-  'about.title': 'Om Off-peak',
+  'about.title': 'Om Hourwise',
   'about.body1':
-    'Off-peak jämför vad du betalade med timmätning mot vad ett avtal med månadsmedelpris hade kostat för samma förbrukning.',
+    'Hourwise jämför vad du betalade med timmätning mot vad ett avtal med månadsmedelpris hade kostat för samma förbrukning.',
   'about.body2':
     'Med månadsmedelpris fördelas din förbrukning över månaden enligt snitthushållets mönster i ditt nätområde, så du betalar för dyra timmar även om du undvek dem.',
   'about.sources':
     'Din förbrukning och dina priser kommer från Tibber. Snitthushållets mönster kommer från eSett, den nordiska avräkningstjänsten.',
   'about.license': 'Öppen källkod under licensen AGPL-3.0.',
+  'about.credit': 'Bygger på Off-peak av David Högborg:',
   'about.version': 'Version {version}',
   'about.close': 'Stäng',
   'verdict.saved': 'Du sparade {amount}',
@@ -90,7 +91,7 @@ export const sv: { [K in keyof typeof en]: string } = {
   'state.empty': 'Ingen förbrukning registrerad för perioden än.',
   'state.noHomes': 'Inga hem med elmätare hittades på ditt Tibber-konto.',
   'error.tibber': 'Kunde inte nå Tibber. Försök igen.',
-  'error.server': 'Kunde inte nå Off-peak-servern. Försök igen.',
+  'error.server': 'Kunde inte nå Hourwise-servern. Försök igen.',
   'error.rateLimited': 'Tibber är överbelastat just nu. Försök igen om en minut.',
   'error.badRequest': 'Något i förfrågan var ogiltigt. Försök igen eller ladda om sidan.',
   'error.retry': 'Försök igen',
@@ -101,7 +102,7 @@ export const sv: { [K in keyof typeof en]: string } = {
   'setup.rejected': 'Din Tibber-token nekades. Den kan ha gått ut eller återkallats.',
   'setup.step1': 'Skapa en personlig åtkomsttoken på developer.tibber.com.',
   'setup.step2': 'Öppna filen .env bredvid docker-compose.yml och sätt TIBBER_TOKEN till din token.',
-  'setup.step3': 'Starta om Off-peak med:',
+  'setup.step3': 'Starta om Hourwise med:',
   'setup.step4': 'Ladda om den här sidan.',
   'setup.note': 'För din säkerhet skrivs token aldrig in i webbläsaren.',
   'settings.open': 'Inställningar',

@@ -1,4 +1,4 @@
-// Package api exposes Off-peak's HTTP endpoints.
+// Package api exposes Hourwise's HTTP endpoints.
 package api
 
 import (
@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/calzonswe/off-peak/server/internal/cache"
-	"github.com/calzonswe/off-peak/server/internal/series"
-	"github.com/calzonswe/off-peak/server/internal/storage"
-	"github.com/calzonswe/off-peak/server/internal/tibber"
+	"github.com/calzonswe/hourwise/server/internal/cache"
+	"github.com/calzonswe/hourwise/server/internal/series"
+	"github.com/calzonswe/hourwise/server/internal/storage"
+	"github.com/calzonswe/hourwise/server/internal/tibber"
 	"github.com/gin-gonic/gin"
 	"github.com/sirupsen/logrus"
 )

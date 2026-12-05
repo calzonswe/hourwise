@@ -7,7 +7,7 @@ export type MessageKey = keyof typeof en
 type Vars = Record<string, string | number>
 
 const messages: Record<Lang, Record<MessageKey, string>> = { en, sv }
-const STORAGE_KEY = 'offpeak.lang'
+const STORAGE_KEY = 'hourwise.lang'
 
 export function translate(lang: Lang, key: MessageKey, vars?: Vars): string {
   let text = messages[lang][key]
