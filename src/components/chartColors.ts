@@ -10,7 +10,7 @@ export interface ChartColors {
 }
 
 const FALLBACK: ChartColors = {
-  usage: '#b8b8bf', line1: '#0072b2', line2: '#d55e00', line3: '#009e73', grid: 'rgba(0,0,0,0.07)', text: '#5f5f66',
+  usage: '#8e8e96', line1: '#0072b2', line2: '#d55e00', line3: '#009e73', grid: 'rgba(0,0,0,0.07)', text: '#5f5f66',
 }
 
 function read(): ChartColors {

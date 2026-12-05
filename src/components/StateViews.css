@@ -18,6 +18,13 @@
   gap: 0.5rem;
 }
 
+.setup-app {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
 .setup code {
   font-size: 0.9em;
 }
