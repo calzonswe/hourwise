@@ -10,6 +10,9 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// maxSettingsBody is the largest PUT /api/storage body accepted (1 KB).
+const maxSettingsBody = 1 << 10
+
 // passwordDelay slows down every wrong password so guessing is impractical.
 // Tests set it to 0.
 var passwordDelay = time.Second
@@ -103,6 +106,9 @@ func (h *handlers) putStorage(c *gin.Context) {
 		c.JSON(http.StatusUnsupportedMediaType, apiError{Error: "bad_request"})
 		return
 	}
+	// The body is one small JSON object; anything larger is refused before
+	// it is decoded (reachable without a password when none is set).
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxSettingsBody)
 	var body struct {
 		Enabled *bool `json:"enabled"`
 	}

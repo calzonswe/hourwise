@@ -109,6 +109,20 @@ func TestPutNeedsJSON(t *testing.T) {
 	}
 }
 
+func TestPutBodyIsLimited(t *testing.T) {
+	passwordDelay = 0
+	_, _, d, _ := completeSetup(t)
+	d, st := withStore(t, d, false)
+	body := `{"enabled":true,"pad":"` + strings.Repeat("x", 2048) + `"}`
+	rec := send(t, NewRouter(d), "PUT", "/api/storage", body, "")
+	if rec.Code != 400 || !strings.Contains(rec.Body.String(), `"bad_request"`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body.String())
+	}
+	if s, _ := st.Settings(); s.Enabled {
+		t.Fatal("an oversized body changed the setting")
+	}
+}
+
 func TestDeleteSavedData(t *testing.T) {
 	passwordDelay = 0
 	_, _, d, _ := completeSetup(t)
