@@ -14,9 +14,9 @@
 
 _Update this block at the end of every session._
 
-- **Current task:** Phase Y (Task 12 onward).
-- **Last checkpoint:** Task 11 (storage) done 2026-12-05: phase review + fix wave + outage latch; live checks on the real server passed (history download 65 months, docker kill mid-download, simulated outage, README backup/restore round trip). Details in docs/decisions.md.
-- **Open issues:** none blocking. Spec deviations recorded in decisions.md: 30-day "final" rule for month files; 2-minute outage latch; homes fallback from saved folders.
+- **Status:** Implemented; final review fixed (2026-12-05). All tasks (1–18) done on `feature/storage-and-year-view`; ready to merge after the owner's OK.
+- **Last checkpoint:** final whole-branch review fix wave 2026-12-05: saved fallback answers are no longer kept in the browser memory; a month with unpublished (zero) profile slots is not settled; Settings polls the storage status every 5 s while open and storage is on; own texts for `bad_origin` and for a change that could not be saved; PUT /api/storage body limited to 1 KB; README and decisions.md updated for the year view.
+- **Open issues:** none blocking. Spec deviations recorded in decisions.md: 30-day "final" rule for month files; 2-minute outage latch; homes fallback from saved folders; year-view wording (area price label, "no area profile is available", one "Loading {year}…" announcement). Known limitation: eSett answering an empty list counts as "not published".
 
 ## Global Constraints
 

@@ -52,6 +52,18 @@ Works for Swedish Tibber customers (price areas SE1–SE4).
 
 **Changed `.env`?** `docker compose restart` keeps the old values. Run `docker compose up -d` instead; it recreates the container with the new `.env`. (`make restart` does this for you.)
 
+## Year view
+
+Shows a whole calendar year: how much electricity you used, what it cost, and whether hourly metering paid off compared with a monthly-average contract.
+
+- **Open it:** press **Year** (**År** in Swedish) next to *Month* and *Last 32 days*.
+- **Change year:** the arrows step one year at a time. The current year shows "so far"; you cannot step into the future, and stepping back stops at the first year without data.
+- **Open a month:** tap a month in the month-by-month chart (or focus it and press Enter) to see that month in month view.
+- **Partial years:** only months with a comparison (that is, with eSett's area profile) are added up. The sidebar then says, for example, *Based on 2 of 12 months*. Months that could not be loaded are named, with *Try again*.
+- **Area average price:** when only some months have an area profile, the label names them, for example *Area average price (Nov–Dec)* or *(Jan, Mar)*.
+- **Why the year total can differ by a krona or two:** the year's "saved" or "paid extra" amount is the sum of the exact monthly amounts, before rounding. If you add up the rounded figures shown for each month yourself, you can end up 1–2 kr off. The year figure is the more exact one.
+- The months load two at a time, so a year takes a little while the first time. With local storage on, finished months come straight from disk.
+
 ## Updating
 
 ```bash
