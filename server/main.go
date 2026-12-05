@@ -15,11 +15,12 @@ import (
 	"github.com/calzonswe/off-peak/server/internal/cache"
 	"github.com/calzonswe/off-peak/server/internal/config"
 	"github.com/calzonswe/off-peak/server/internal/esett"
+	"github.com/calzonswe/off-peak/server/internal/storage"
 	"github.com/calzonswe/off-peak/server/internal/tibber"
 	"github.com/sirupsen/logrus"
 )
 
-// resolution is the Tibber data step (R1 in docs/decisions.md; not yet probed live).
+// resolution: Tibber consumption is hourly only (R1, decisions.md 2026-12-05).
 const resolution = tibber.Hourly
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -43,7 +44,15 @@ func main() {
 		log.Error(`tibber token not set – see README "Setup"`)
 	}
 
-	handler := api.NewRouter(api.Deps{
+	store, err := storage.Open(cfg.DataDir, log)
+	if err != nil {
+		log.Errorf("local storage unavailable, the app runs without it: %v", err)
+		store = nil
+	}
+
+	// One Server serves requests and runs the collector, so switching storage
+	// on wakes the collector that is actually running.
+	apiSrv := api.New(api.Deps{
 		Tibber:          tibber.New(cfg.TibberEndpoint, cfg.TibberToken, log),
 		Esett:           esett.New(cfg.EsettEndpoint),
 		Cache:           cache.New(200, time.Now),
@@ -53,11 +62,20 @@ func main() {
 		Resolution:      resolution,
 		StaticDir:       *static,
 		Version:         version,
+
+		Store:            store,
+		SettingsPassword: cfg.SettingsPassword,
 	})
 
-	srv := &http.Server{Addr: ":" + cfg.Port, Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
+	srv := &http.Server{Addr: ":" + cfg.Port, Handler: apiSrv.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	collectorDone := make(chan struct{})
+	go func() {
+		apiSrv.RunCollector(ctx)
+		close(collectorDone)
+	}()
 
 	go func() {
 		log.Infof("off-peak started, version %s, listening on :%s", version, cfg.Port)
@@ -72,5 +90,10 @@ func main() {
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.WithError(err).Error("shutdown did not finish cleanly")
+	}
+	select {
+	case <-collectorDone:
+	case <-shutdownCtx.Done():
+		log.Error("background download did not stop in time")
 	}
 }

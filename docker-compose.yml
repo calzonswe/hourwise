@@ -11,6 +11,8 @@ services:
     env_file: .env
     ports:
       - '${HOST_PORT:-3000}:8080'
+    volumes:
+      - off-peak-data:/data
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/healthz']
       interval: 30s
@@ -22,3 +24,7 @@ services:
       options:
         max-size: '10m'
         max-file: '3'
+
+volumes:
+  off-peak-data:
+    name: off-peak-data

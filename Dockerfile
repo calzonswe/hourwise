@@ -20,7 +20,8 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}"
 # --- 3. Small runtime image ---
 FROM alpine:3.22
 RUN apk add --no-cache ca-certificates \
- && adduser -D -H -u 10001 offpeak
+ && adduser -D -H -u 10001 offpeak \
+ && mkdir -p /data && chown offpeak /data
 COPY --from=server /out/offpeak /usr/local/bin/offpeak
 COPY --from=web /app/build /srv/www
 USER offpeak

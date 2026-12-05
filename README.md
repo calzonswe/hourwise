@@ -61,12 +61,38 @@ docker compose up -d --build
 
 Your `.env` is kept. Nothing else needs migrating.
 
+## Local storage
+
+Off-peak can keep a copy of your consumption and prices on your own server. Then months and years can still be shown when Tibber or eSett cannot be reached, and finished months do not have to be downloaded again.
+
+- **It starts switched off.** Nothing is saved until you turn it on.
+- **Turn it on:** open **Settings** in the top bar and switch on *Save data on this server*. The app then downloads your whole history slowly in the background (one month every 10 seconds, so Tibber is never hammered) and keeps it up to date every hour. Settings shows the progress.
+- **Switch it off:** the app stops saving and stops using the saved copy, but the files stay. *Delete saved data* in Settings removes them (it asks first, and cannot be undone).
+- **Password:** if you set `SETTINGS_PASSWORD` in `.env`, switching storage and deleting ask for it. If it is blank or missing, there is no password and anyone who can open the page can change these settings. After changing `.env`, run `docker compose up -d`.
+- **Where the files are:** in a Docker volume called `off-peak-data` (mounted at `/data` inside the container). Run `docker volume inspect off-peak-data` to see where it lives on disk. About 100 KB per month.
+- **Careful:** `docker compose down -v` (with `-v`) **deletes the volume and all saved data**. Plain `docker compose down` does not.
+- **Not encrypted:** the files are plain text (JSON). Protect the server itself.
+- If the disk is full or `/data` cannot be written, the app keeps working without saving and Settings says so.
+
 ## Backup and restore
 
-Off-peak **stores no data on disk**: everything is fetched from Tibber and eSett when you open it, and kept in memory only. Past months are kept in memory until a restart, but only once they ended more than 72 hours ago (Tibber and eSett can still correct data for a few days). Anything newer is refreshed every hour.
+Your saved data is in the `off-peak-data` volume. Keep a copy of your `.env` as well (it holds your Tibber token and password; treat it like a password).
 
-- **Backup:** keep a copy of your `.env` file somewhere safe (it holds your token; treat it like a password).
-- **Restore:** clone the code again, put your `.env` back, run `docker compose up -d --build`.
+**Backup** (writes `off-peak-data-<today>.tar.gz` into the folder you are in):
+
+```bash
+docker run --rm -v off-peak-data:/data:ro -v "$PWD":/backup alpine tar czf /backup/off-peak-data-$(date +%F).tar.gz -C /data .
+```
+
+**Restore** (replaces everything in the volume with the backup; replace `YYYY-MM-DD` with the date in the file name):
+
+```bash
+docker compose stop
+docker run --rm -v off-peak-data:/data -v "$PWD":/backup alpine sh -c 'rm -rf /data/* && tar xzf /backup/off-peak-data-YYYY-MM-DD.tar.gz -C /data && chown -R 10001 /data'
+docker compose up -d
+```
+
+If the server is lost completely: clone the code again, put your `.env` back, restore the backup as above (run `docker compose up -d --build` first so the volume exists, then `docker compose stop`), and start again. Without a backup, switch storage on again and the history is downloaded anew.
 
 ## Logs
 
@@ -79,6 +105,10 @@ View them with `docker compose logs -f`. Every problem leaves one clear line, fo
 | `tibber rejected token (401)` | Token expired or revoked | Create a new token, update `.env`, run `docker compose up -d` |
 | `tibber request failed` | Tibber unreachable | Usually temporary; the page has a *Try again* button |
 | `tibber rate limited, retried` | Tibber asked us to slow down | Usually clears by itself; use *Try again* |
+| `serving saved data for …` | Tibber or eSett could not be reached, so a saved copy was shown | Usually temporary; the page shows when the copy was saved |
+| `could not save …` | The disk is full or `/data` is not writable | Free space or check the volume; the app keeps working without saving |
+| `… is unreadable; renamed to .corrupt …` | A saved file was damaged | Nothing; it is set aside and downloaded again |
+| `storage update stopped: …` | The background download hit an error (for example Tibber unreachable) | It tries again at the next hourly pass; Settings shows when |
 | `esett profile missing for <area> <period>: <reason>` | Area data not published yet | Normal for the most recent days; the page says so |
 
 After a successful start you will see `off-peak started, version <v>, listening on :8080`.
@@ -87,7 +117,7 @@ Set `LOG_LEVEL=debug` in `.env` for more detail, then run `docker compose up -d`
 
 ## What happens when…
 
-- **…the server restarts or loses power?** Docker starts Off-peak again automatically (`restart: unless-stopped`). The in-memory cache is simply rebuilt.
+- **…the server restarts or loses power?** Docker starts Off-peak again automatically (`restart: unless-stopped`). The in-memory cache is simply rebuilt. With storage on, the background download continues where it stopped (progress is simply the files on disk); half-written files are cleaned up at start.
 - **…Tibber is down?** Months you already opened stay visible; others show *Try again*.
 - **…the area data is late?** Your own numbers are shown; the comparison appears once eSett publishes.
 
@@ -99,6 +129,8 @@ Set `LOG_LEVEL=debug` in `.env` for more detail, then run `docker compose up -d`
 ## Security
 
 - Keep Off-peak on your home network or behind your reverse proxy with authentication. Anyone who can open the page can see your consumption.
+- **Do not expose it directly to the internet.** The settings password is a small safeguard for a home network, not a login: the 1 second delay after a wrong password only slows down guessing one attempt at a time. If you want access from outside, put it behind a reverse proxy with its own login.
+- Saved files are not encrypted.
 - The token stays on the server and is never sent to the browser or written to logs.
 
 ## For developers

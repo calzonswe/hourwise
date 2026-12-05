@@ -113,3 +113,27 @@ Probe run with the real token, plus the schema reference at developer.tibber.com
 - The app's cost total was compared with the user's Tibber invoice for November 2026. Energy matched (1,178.6 vs 1,178.71 kWh). The app's 2,876.12 kr equals the invoice's spot price **plus Tibber's per-kWh surcharges ("fasta påslag" 6.00 and "rörliga kostnader" 3.98 öre/kWh)**, incl. VAT: 2,877.90 kr, a 1.78 kr difference. The rest is most likely because the contract is quarter-hour priced while Tibber's API only gives hourly usage.
 - So Tibber's `cost` and price `total` include those surcharges. The label "Total spot cost" was wrong; it is now "Energy cost", and the sidebar note says what it includes and that the monthly fee is not included.
 - The verdict is unaffected: a constant per-kWh surcharge is in both your cost and the monthly-average comparison, so it cancels out.
+
+## 2026-12-05 — Local storage
+
+Spec: `docs/specs/2026-12-05-local-storage-design.md`. Plain JSON files on a Docker volume, off by default.
+
+| Question | Chosen | Rejected |
+|---|---|---|
+| What is saved | Everything, automatically: full history downloaded slowly in the background, then kept up to date | Only months the user opens; everything on a button press only |
+| What "off" means | Pause: stop collecting and stop using the saved copy; files stay. Deleting is a separate button with confirmation | Off deletes everything; off only stops collecting |
+| Who may change settings | Optional `SETTINGS_PASSWORD` in `.env`; blank or missing means no password. Viewing is never protected | No password; settings only in `.env` |
+| Where settled months come from | From disk once settled; newer data fetched fresh and saved; saved copy used when a fetch fails | Always fetch fresh with disk only as fallback; always from disk |
+| How it is stored | Plain JSON files, one per home and month, on a named volume (`off-peak-data`) | SQLite (new dependency, backup needs care); embedded key-value store (new dependency, unreadable files) |
+| Default | Off on a fresh install | On |
+
+Decisions made while building it:
+
+- **When a month file counts as "settled" (never fetched again):** the month ended at least 72 hours ago and is complete, **or** it ended at least 30 days ago even without an area profile or with gaps. Without the second rule, months before eSett has profiles (before November 2023) would be downloaded again every hour forever. Cost: if Tibber or eSett correct data after 30 days, the app keeps the older copy until the saved data is deleted (Settings, then switch on again).
+- **A month already in memory when storage is switched on** is written to disk on the next request or background pass, but only if no file exists yet (an existing file is never overwritten by a cached copy).
+- **Pacing:** the background download pauses 10 seconds after every request to Tibber, and shows "Downloading" only while history months are actually being fetched (not during the hourly keep-up-to-date pass).
+- **Password guessing:** the 1 second delay after a wrong password only slows down guessing one attempt at a time. The app is meant for a home network, not the internet; the README says not to expose it without a reverse proxy that has its own login.
+- **Files are not encrypted.** The server and its volume are under the owner's control. Rejected: encryption (key management with no safe place to keep the key on the same server).
+- **No CSRF token (CSRF = another website making your browser send a request to this app):** changes use only `PUT` and `DELETE`. A browser sends those across websites only after asking permission first (a CORS preflight), and this server never grants it, so another site cannot change settings through a visitor's browser. The server also refuses a `PUT` whose `Content-Type` is not `application/json`.
+- **Format-version rule:** every saved file has a `version`. A file with a version the app does not know is treated as missing (logged, downloaded again, then replaced), so a future format change never breaks an older install. A damaged file is renamed to `.corrupt` and treated as missing.
+- **Safe writing:** write to a `.tmp` file, flush to disk, rename over the real file; a `.tmp` left by a power cut is deleted at start. The old file is never half-overwritten.
