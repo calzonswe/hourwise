@@ -40,7 +40,8 @@ export function useDayPrices(
         memory.set(key, r.prices)
         if (!cancelled) setState({ key, status: 'ready', prices: r.prices })
       },
-      () => {
+      (error) => {
+        console.warn('15-minute prices for', day, 'not available; showing hourly prices', error)
         if (!cancelled) setState({ key, status: 'error' })
       }
     )

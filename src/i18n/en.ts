@@ -50,6 +50,7 @@ export const en = {
   'metrics.areaPriceRange': 'Area average price ({range})',
   'metrics.totalCost': 'Energy cost',
   'metrics.contractPrice': 'Monthly contract price ({months})',
+  'metrics.contractPriceSoFar': 'Monthly contract price ({months}, so far)',
   'metrics.coverage': 'Based on {covered} of {expected} days',
   'year.coverage': 'Based on {n} of {m} months',
   'year.failed': "{months} couldn't be loaded",

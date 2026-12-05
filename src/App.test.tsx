@@ -333,7 +333,7 @@ test('Day: yesterday with a savings figure, one chart and 15-minute prices', asy
   // 24 kWh × (2 − 1.8) = 4.8 kr
   expect(await screen.findByRole('heading', { name: 'You saved 4.8 kr' })).toBeInTheDocument()
   expect(screen.getByText('Saturday 14 November 2026')).toBeInTheDocument()
-  expect(screen.getByText('Monthly contract price (November)')).toBeInTheDocument()
+  expect(screen.getByText('Monthly contract price (November, so far)')).toBeInTheDocument()
   expect(screen.getAllByTestId('chart')).toHaveLength(1)
   expect(screen.queryByText(en['chart.day.priceFallback'])).not.toBeInTheDocument()
 })
@@ -361,6 +361,7 @@ test('Week: October only, one day with data on the clock-change day', async () =
   // 25 Oct has 25 hours: 25 kWh × (1 − 1.2) = −5.0 kr
   expect(await screen.findByRole('heading', { name: 'Hourly metering cost you 5.0 kr more' })).toBeInTheDocument()
   expect(screen.getByText('Monthly contract price (October)')).toBeInTheDocument()
+  expect(screen.queryByText(/so far/)).not.toBeInTheDocument()
   expect(screen.getAllByTestId('chart')).toHaveLength(2)
   expect(screen.getByText('Based on 1 of 7 days')).toBeInTheDocument()
 })
@@ -375,7 +376,7 @@ test('Week: spanning two months uses each month’s contract price', async () =>
   renderApp()
   // 31 Oct: 24 × (1 − 1.1) = −2.4; 1 Nov: 24 × (2 − 1.8) = 4.8 → saved 2.4 kr
   expect(await screen.findByRole('heading', { name: 'You saved 2.4 kr' })).toBeInTheDocument()
-  expect(screen.getByText('Monthly contract price (October, November)')).toBeInTheDocument()
+  expect(screen.getByText('Monthly contract price (October, November, so far)')).toBeInTheDocument()
   expect(screen.getByText('Based on 2 of 7 days')).toBeInTheDocument()
 })
 

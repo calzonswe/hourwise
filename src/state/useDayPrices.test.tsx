@@ -17,12 +17,15 @@ test('loads once and remembers', async () => {
   expect(fetcher).toHaveBeenCalledTimes(1)
 })
 
-test('a failure is reported, not thrown', async () => {
+test('a failure is reported, not thrown, and logged', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   const fetcher = vi.fn(async () => {
     throw new ApiError('tibber_unreachable')
   })
   const { result } = renderHook(() => useDayPrices('h1', '2026-12-04', fetcher))
   await waitFor(() => expect(result.current.status).toBe('error'))
+  expect(warn).toHaveBeenCalled()
+  warn.mockRestore()
 })
 
 test('idle without a day', () => {

@@ -50,6 +50,16 @@ test('without 15-minute prices the hourly prices are drawn', () => {
   expect(price.data).toHaveLength(24)
 })
 
+test('a partial 15-minute answer falls back to hourly prices', () => {
+  const d = day('2026-12-03')
+  const half = quarter('2026-12-03').slice(0, 48)
+  const r = dayChartData(d, half, c, t)
+  expect(r.labels15).toBeNull()
+  const price = r.data.datasets[r.data.datasets.length - 1]
+  expect(price.label).toBe('Price per hour (kr/kWh)')
+  expect(daySummary(d, half, t, 'en')).toBe(daySummary(d, null, t, 'en'))
+})
+
 test('clock-change day: 25 hours, 100 quarters', () => {
   const r = dayChartData(day('2026-10-25'), quarter('2026-10-25'), c, t)
   expect(r.labels).toHaveLength(25)

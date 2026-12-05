@@ -17,6 +17,11 @@ function hourSlots(day: ApiPeriod): number[] {
   return [...new Set([...day.prices, ...day.consumption].map((x) => Date.parse(x.start)))].sort((a, b) => a - b)
 }
 
+/** The 15-minute prices, but only a complete day of them (4 per hourly slot); a partial answer would stretch across the day. */
+function completeQuarters(day: ApiPeriod, prices15: ApiPrice[] | null): ApiPrice[] | null {
+  return prices15 && prices15.length > 0 && prices15.length === hourSlots(day).length * 4 ? prices15 : null
+}
+
 export function dayChartData(day: ApiPeriod, prices15: ApiPrice[] | null, c: ChartColors, t: T) {
   const slots = hourSlots(day)
   const kwh = new Map(day.consumption.map((x) => [Date.parse(x.start), x.kwh]))
@@ -37,7 +42,8 @@ export function dayChartData(day: ApiPeriod, prices15: ApiPrice[] | null, c: Cha
       borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, tension: 0.25, order: 2,
     })
   }
-  const quarter = prices15 && prices15.length > 0 ? [...prices15].sort((a, b) => Date.parse(a.start) - Date.parse(b.start)) : null
+  const complete = completeQuarters(day, prices15)
+  const quarter = complete ? [...complete].sort((a, b) => Date.parse(a.start) - Date.parse(b.start)) : null
   datasets.push({
     type: 'line',
     label: quarter ? t('chart.day.price15') : t('chart.day.priceHourly'),
@@ -60,7 +66,7 @@ export function daySummary(day: ApiPeriod, prices15: ApiPrice[] | null, t: T, la
   const used = day.consumption.filter((x) => x.kwh !== null)
   if (used.length === 0) return null
   const peak = used.reduce((a, b) => ((b.kwh ?? 0) > (a.kwh ?? 0) ? b : a))
-  const prices = (prices15 && prices15.length > 0 ? prices15 : day.prices).map((p) => p.total)
+  const prices = (completeQuarters(day, prices15) ?? day.prices).map((p) => p.total)
   if (prices.length === 0) return null
   return t('chart.day.summary', {
     hour: hh(peak.start),

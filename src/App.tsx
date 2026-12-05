@@ -155,7 +155,7 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
       />
     )
   else if (rangeKind)
-    content = <RangeContent kind={rangeKind} state={range} dayPrices={dayPrices} onRetry={range.retry} />
+    content = <RangeContent kind={rangeKind} state={range} dayPrices={dayPrices} currentMonth={stockholmMonth(now())} onRetry={range.retry} />
   else if (period.status === 'error') content = <ErrorView error={period.error} onRetry={period.retry} />
   else if (!summary) content = <LoadingView />
   else if (summary.verdict.kind === 'empty') content = <EmptyView messageKey="state.empty" />

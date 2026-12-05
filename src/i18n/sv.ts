@@ -52,6 +52,7 @@ export const sv: { [K in keyof typeof en]: string } = {
   'metrics.areaPriceRange': 'Områdets snittpris ({range})',
   'metrics.totalCost': 'Energikostnad',
   'metrics.contractPrice': 'Månadsmedelpris ({months})',
+  'metrics.contractPriceSoFar': 'Månadsmedelpris ({months}, hittills)',
   'metrics.coverage': 'Baserat på {covered} av {expected} dagar',
   'year.coverage': 'Baserat på {n} av {m} månader',
   'year.failed': '{months} gick inte att hämta',

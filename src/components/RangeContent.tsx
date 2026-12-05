@@ -11,7 +11,7 @@ import { EmptyView, ErrorView, LoadingView } from './StateViews'
 import { savedNote } from './storageText'
 
 /** The Day and Week pages: the range's sidebar and its charts. */
-export function RangeContent(props: { kind: 'day' | 'week'; state: RangeState; dayPrices: DayPricesState; onRetry: () => void }) {
+export function RangeContent(props: { kind: 'day' | 'week'; state: RangeState; dayPrices: DayPricesState; currentMonth: string; onRetry: () => void }) {
   const { t, lang } = useI18n()
   const { state } = props
   if (state.status === 'error') return <ErrorView error={state.error} onRetry={props.onRetry} />
@@ -21,7 +21,11 @@ export function RangeContent(props: { kind: 'day' | 'week'; state: RangeState; d
 
   const note = savedNote(s.data.source, t, lang)
   const areaPriceLabel =
-    s.contractMonths.length > 0 ? t('metrics.contractPrice', { months: formatMonthList(s.contractMonths, lang) }) : undefined
+    s.contractMonths.length > 0
+      ? t(s.contractMonths.includes(props.currentMonth) ? 'metrics.contractPriceSoFar' : 'metrics.contractPrice', {
+          months: formatMonthList(s.contractMonths, lang),
+        })
+      : undefined
   const sidebar = (
     <Sidebar
       summary={s}
