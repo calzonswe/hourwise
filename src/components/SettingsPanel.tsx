@@ -91,10 +91,12 @@ export function SettingsPanel({
     }
   }, [open, retryTick])
 
-  // While the server downloads history, refresh every 5 s.
-  const downloading = open && !!status?.downloading
+  // While the panel is open and storage is on, refresh every 5 s. The server
+  // starts the history download only after the switch answer has come back,
+  // so waiting for `downloading` in that answer would never start polling.
+  const polling = open && !!status?.enabled
   useEffect(() => {
-    if (!downloading) return
+    if (!polling) return
     let cancelled = false
     const id = window.setInterval(() => {
       apiRef.current.getStorage().then(
@@ -113,7 +115,7 @@ export function SettingsPanel({
       cancelled = true
       window.clearInterval(id)
     }
-  }, [downloading])
+  }, [polling])
 
   useEffect(() => {
     if (askFor) passwordRef.current?.focus()

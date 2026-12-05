@@ -126,6 +126,57 @@ test('polls every 5 s while downloading and stops on close', async () => {
   expect(api.getStorage).toHaveBeenCalledTimes(2)
 })
 
+test('after switching on, polls every 5 s and shows the download once it starts', async () => {
+  vi.useFakeTimers()
+  const api = makeApi(status())
+  api.setStorageEnabled.mockResolvedValueOnce(status({ enabled: true, downloading: null }))
+  api.getStorage
+    .mockResolvedValueOnce(status())
+    .mockResolvedValue(status({ enabled: true, months: 2, firstMonth: '2026-01', lastMonth: '2026-02', downloading: { done: 2, total: 60 } }))
+  show(api)
+  await act(async () => {})
+  await act(async () => {
+    fireEvent.click(screen.getByRole('switch'))
+  })
+  expect(api.setStorageEnabled).toHaveBeenCalledWith(true, undefined)
+  expect(screen.queryByText(/Downloading history/)).not.toBeInTheDocument()
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(5000)
+  })
+  expect(api.getStorage).toHaveBeenCalledTimes(2)
+  expect(screen.getByText('Downloading history: 2 of 60 months…')).toBeInTheDocument()
+})
+
+test('polls while open and enabled even without a download; not when disabled; stops on close', async () => {
+  vi.useFakeTimers()
+  const enabled = makeApi(status({ enabled: true, months: 3, firstMonth: '2026-01', lastMonth: '2026-03' }))
+  const ui = (open: boolean) => (
+    <LanguageProvider initial="en">
+      <SettingsPanel open={open} onClose={() => {}} api={enabled} />
+    </LanguageProvider>
+  )
+  const { rerender, unmount } = render(ui(true))
+  await act(async () => {})
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(10000)
+  })
+  expect(enabled.getStorage).toHaveBeenCalledTimes(3)
+  rerender(ui(false))
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(20000)
+  })
+  expect(enabled.getStorage).toHaveBeenCalledTimes(3)
+  unmount()
+
+  const disabled = makeApi(status())
+  show(disabled)
+  await act(async () => {})
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(20000)
+  })
+  expect(disabled.getStorage).toHaveBeenCalledTimes(1)
+})
+
 test('Escape closes; Swedish texts render', async () => {
   const onClose = vi.fn()
   show(makeApi(status()), onClose, 'sv')
