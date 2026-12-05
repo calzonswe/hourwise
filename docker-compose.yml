@@ -1,14 +1,23 @@
-version: '3'
-
 services:
   offpeak:
     build:
-      context: ./
-      dockerfile: Dockerfile
-    restart: always
-    volumes:
-      - ./secrets:/secrets
+      context: .
+      args:
+        VERSION: ${VERSION:-dev}
+    image: off-peak:local
+    container_name: off-peak
+    restart: unless-stopped
+    env_file: .env
     ports:
-      - 3000:8080
-    env_file:
-      - ./docker.env
+      - '${HOST_PORT:-3000}:8080'
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/healthz']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'

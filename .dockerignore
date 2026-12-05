@@ -1,1 +1,9 @@
+.git
+.env
 node_modules
+build
+server/bin
+server/.gocache
+docs
+tools
+*.md
