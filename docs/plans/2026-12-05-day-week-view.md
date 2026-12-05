@@ -1,5 +1,7 @@
 # Day and Week Views Implementation Plan
 
+**Status (2026-12-05):** All 9 tasks done on branch `day-week-view` and reviewed (per-task reviews, one final whole-branch review with one fix wave). Live-checked with fake data (screenshots, outage fallback) and real data (November days sum to the month: 82.77 kr). Not yet merged into master or pushed. Rulings and deferred items are in `docs/decisions.md` (2026-12-05, Day and Week views).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add **Day** and **Week** tabs. The Day tab shows Tibber's 15-minute prices. The savings for a day or week use the month's contract price.
@@ -75,7 +77,7 @@
 - Produces `period.Day(d string, now time.Time) (period.Period, error)`, with `period.ErrBadDay` and `period.ErrFutureDay`.
 - Produces HTTP `GET /api/prices?home=<id>&day=YYYY-MM-DD`. The answer `200` is `{"day":"2026-11-20","resolution":"PT15M","prices":[{"start":"…","total":1.23}, …]}`, using the same JSON shape as `series.Price` in `/api/period`. Errors are `400 {"error":"bad_request","message":…}`, or the usual `h.fail` codes (`token_rejected`, `rate_limited`, `tibber_unreachable`, …).
 
-- [ ] **Step 1: Write the failing `period.Day` test** (append to `server/internal/period/period_test.go`)
+- [x] **Step 1: Write the failing `period.Day` test** (append to `server/internal/period/period_test.go`)
 
 ```go
 func TestDay(t *testing.T) {
@@ -118,12 +120,12 @@ func TestDay(t *testing.T) {
 
 Add `"errors"` to the test file's imports if it is not there.
 
-- [ ] **Step 2: Run it and see it fail**
+- [x] **Step 2: Run it and see it fail**
 
 Run: `make -C server test`
 Expected: FAIL, `undefined: Day` (and `ErrBadDay`, `ErrFutureDay`).
 
-- [ ] **Step 3: Implement `Day`** in `server/internal/period/period.go`
+- [x] **Step 3: Implement `Day`** in `server/internal/period/period.go`
 
 Add to the `var (...)` error block:
 
@@ -163,12 +165,12 @@ func Day(d string, now time.Time) (Period, error) {
 
 (`time.ParseInLocation` rejects 2026-11-31 on its own.)
 
-- [ ] **Step 4: Run it and see it pass**
+- [x] **Step 4: Run it and see it pass**
 
 Run: `make -C server test`
 Expected: `ok  github.com/calzonswe/hourwise/server/internal/period`
 
-- [ ] **Step 5: Make the fake Tibber record the price resolution** (`server/internal/api/handlers_test.go`)
+- [x] **Step 5: Make the fake Tibber record the price resolution** (`server/internal/api/handlers_test.go`)
 
 Add fields to `fakeTibber`:
 
@@ -201,7 +203,7 @@ func (f *fakeTibber) Prices(_ context.Context, _ string, from time.Time, count i
 
 Run `make -C server test`. Expected: all still pass, because the existing tests use `tibber.Hourly`, whose `Step()` is one hour.
 
-- [ ] **Step 6: Write the failing handler tests** (`server/internal/api/prices_test.go`)
+- [x] **Step 6: Write the failing handler tests** (`server/internal/api/prices_test.go`)
 
 ```go
 package api
@@ -324,12 +326,12 @@ func TestPricesTibberErrors(t *testing.T) {
 }
 ```
 
-- [ ] **Step 7: Run them and see them fail**
+- [x] **Step 7: Run them and see them fail**
 
 Run: `make -C server test`
 Expected: FAIL with 404s (route missing).
 
-- [ ] **Step 8: Implement the handler** (`server/internal/api/prices.go`)
+- [x] **Step 8: Implement the handler** (`server/internal/api/prices.go`)
 
 ```go
 package api
@@ -407,12 +409,12 @@ Add the route in `server/internal/api/router.go`, right after `r.GET("/api/perio
 	r.GET("/api/prices", h.dayPrices)
 ```
 
-- [ ] **Step 9: Run them and see them pass**
+- [x] **Step 9: Run them and see them pass**
 
 Run: `make -C server vet test`
 Expected: `ok` for every package. If `TestPricesTibberErrors` fails because the outage latch swallows the second call, use a fresh `setup(t)` for the token part (same assertions).
 
-- [ ] **Step 10: The fake API answers `QUARTER_HOURLY` prices** (`server/cmd/fakeapis/main.go`, the `default:` price branch)
+- [x] **Step 10: The fake API answers `QUARTER_HOURLY` prices** (`server/cmd/fakeapis/main.go`, the `default:` price branch)
 
 Replace the loop in the `default:` branch with:
 
@@ -439,7 +441,7 @@ Replace the loop in the `default:` branch with:
 
 Run `make -C server vet`. Expected: no output, exit 0.
 
-- [ ] **Step 11: Commit**
+- [x] **Step 11: Commit**
 
 ```bash
 git add server/
@@ -479,7 +481,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   - `weekRange(week: string): { from: Date; to: Date }`
   - `monthsInRange(first: string, last: string): string[]`
 
-- [ ] **Step 1: Write the failing test** (`src/calc/calendar.test.ts`)
+- [x] **Step 1: Write the failing test** (`src/calc/calendar.test.ts`)
 
 ```ts
 import { expect, test } from 'vitest'
@@ -556,12 +558,12 @@ test('months touched by a range of days', () => {
 })
 ```
 
-- [ ] **Step 2: Run it and see it fail**
+- [x] **Step 2: Run it and see it fail**
 
 Run: `yarn test src/calc/calendar.test.ts`
 Expected: FAIL, cannot resolve `./calendar`.
 
-- [ ] **Step 3: Implement** (`src/calc/calendar.ts`)
+- [x] **Step 3: Implement** (`src/calc/calendar.ts`)
 
 ```ts
 // Calendar days and ISO weeks in Swedish time. Days are "YYYY-MM-DD", weeks
@@ -667,12 +669,12 @@ export function monthsInRange(first: string, last: string): string[] {
 }
 ```
 
-- [ ] **Step 4: Run it in both time zones and see it pass**
+- [x] **Step 4: Run it in both time zones and see it pass**
 
 Run: `yarn test src/calc/calendar.test.ts && yarn test:utc`
 Expected: all pass in both (the UTC run covers `src/calc`).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/calc/calendar.ts src/calc/calendar.test.ts
@@ -707,7 +709,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - The verdict's `consumption` and `totalCost` cover all complete days in the range.
 - `daysCovered` = the number of days priced. Then `Sidebar` shows "Based on n of N days" when that is fewer than `expectedDays`.
 
-- [ ] **Step 1: Write the test helper** (`src/test/rangeFixture.ts`)
+- [x] **Step 1: Write the test helper** (`src/test/rangeFixture.ts`)
 
 ```ts
 import type { ApiPeriod, ApiSource } from '../api/types'
@@ -757,7 +759,7 @@ export function makeMonth(
 }
 ```
 
-- [ ] **Step 2: Write the failing tests** (`src/calc/range.test.ts`)
+- [x] **Step 2: Write the failing tests** (`src/calc/range.test.ts`)
 
 ```ts
 import { expect, test } from 'vitest'
@@ -896,12 +898,12 @@ test('cross-check: October’s days and weeks add up to the October verdict', ()
 })
 ```
 
-- [ ] **Step 3: Run them and see them fail**
+- [x] **Step 3: Run them and see them fail**
 
 Run: `yarn test src/calc/range.test.ts`
 Expected: FAIL, cannot resolve `./range`.
 
-- [ ] **Step 4: Implement** (`src/calc/range.ts`)
+- [x] **Step 4: Implement** (`src/calc/range.ts`)
 
 ```ts
 import type { ApiPeriod, ApiSource } from '../api/types'
@@ -1019,12 +1021,12 @@ export function summarizeRange(months: ApiPeriod[], from: Date, to: Date, now: D
 }
 ```
 
-- [ ] **Step 5: Run them in both time zones and see them pass**
+- [x] **Step 5: Run them in both time zones and see them pass**
 
 Run: `yarn test src/calc && yarn test:utc`
 Expected: all pass. If the cross-check fails, do **not** loosen the tolerance. Find the slot that is dropped or double-counted (compare `slicePeriod` slot counts per day with the month's) and report it.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/calc/range.ts src/calc/range.test.ts src/test/rangeFixture.ts
@@ -1057,7 +1059,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   - `useDayPrices(home: string | null, day: string | null, fetcher?: typeof getDayPrices): DayPricesState`, where `DayPricesState = { status: 'idle' } | { status: 'loading' } | { status: 'ready'; prices: ApiPrice[] } | { status: 'error' }`.
   - `clearDayPriceMemory(): void`.
 
-- [ ] **Step 1: Write the failing view-state tests** (append to `src/state/viewState.test.ts`; keep its existing imports and add `parseView`, `serializeView` if missing)
+- [x] **Step 1: Write the failing view-state tests** (append to `src/state/viewState.test.ts`; keep its existing imports and add `parseView`, `serializeView` if missing)
 
 ```ts
 test('day and week addresses', () => {
@@ -1073,12 +1075,12 @@ test('day and week addresses', () => {
 })
 ```
 
-- [ ] **Step 2: Run it and see it fail**
+- [x] **Step 2: Run it and see it fail**
 
 Run: `yarn test src/state/viewState.test.ts`
 Expected: FAIL (the day comes back as a month).
 
-- [ ] **Step 3: Implement the view state** (`src/state/viewState.ts`)
+- [x] **Step 3: Implement the view state** (`src/state/viewState.ts`)
 
 Replace the `PeriodSelection` type:
 
@@ -1110,7 +1112,7 @@ In `serializeView`, replace the period lines with:
   else q.set('range', 'last32')
 ```
 
-- [ ] **Step 4: Keep the month loader to month and last32** (`src/state/usePeriodData.ts`, `src/api/client.ts`)
+- [x] **Step 4: Keep the month loader to month and last32** (`src/state/usePeriodData.ts`, `src/api/client.ts`)
 
 In `usePeriodData.ts`, replace `keyOf` with:
 
@@ -1157,7 +1159,7 @@ Add a client test in `src/api/client.test.ts`, following that file's existing fe
 Run: `yarn test src/state src/api && yarn tsc --noEmit -p .`
 Expected: pass. If `tsc` reports a `switch`/ternary over `PeriodSelection` that no longer covers every kind (for example in `TopBar.tsx` or `App.tsx`), make day and week fall into the existing `last32`/default branch for now. Task 6 gives them real UI.
 
-- [ ] **Step 5: Write the failing loader tests** (`src/state/useRangeData.test.tsx`)
+- [x] **Step 5: Write the failing loader tests** (`src/state/useRangeData.test.tsx`)
 
 ```tsx
 import { beforeEach, expect, test, vi } from 'vitest'
@@ -1254,12 +1256,12 @@ test('idle without a day', () => {
 })
 ```
 
-- [ ] **Step 6: Run them and see them fail**
+- [x] **Step 6: Run them and see them fail**
 
 Run: `yarn test src/state`
 Expected: FAIL, cannot resolve `./useRangeData` / `./useDayPrices`.
 
-- [ ] **Step 7: Implement** `src/state/useRangeData.ts`
+- [x] **Step 7: Implement** `src/state/useRangeData.ts`
 
 ```ts
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -1430,12 +1432,12 @@ export function useDayPrices(
 }
 ```
 
-- [ ] **Step 8: Run everything and see it pass**
+- [x] **Step 8: Run everything and see it pass**
 
 Run: `yarn test && yarn tsc --noEmit -p .`
 Expected: all tests pass, no type errors.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add src/state src/api
@@ -1464,7 +1466,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   - **`verdictText`** gets a 6th parameter `range = false`. When true, amounts use `formatKrSmall` and the unavailable detail is `verdict.waitingArea`.
   - **`Sidebar`** gets the prop `range?: boolean`. It is passed on to `verdictText`, and the energy cost uses `formatKrSmall`.
 
-- [ ] **Step 1: Add the strings.** In `src/i18n/en.ts`, insert next to the related keys:
+- [x] **Step 1: Add the strings.** In `src/i18n/en.ts`, insert next to the related keys:
 
 ```ts
   'nav.previousDay': 'Previous day',
@@ -1516,7 +1518,7 @@ In `src/i18n/sv.ts`, the same keys:
   'chart.day.summary': 'Du använde mest el runt {hour}:00. Priset låg mellan {min} och {max}.',
 ```
 
-- [ ] **Step 2: Write the failing format tests** (append to `src/i18n/format.test.ts`; add the new names to its import from `./format`)
+- [x] **Step 2: Write the failing format tests** (append to `src/i18n/format.test.ts`; add the new names to its import from `./format`)
 
 ```ts
 test('small kronor amounts get one decimal', () => {
@@ -1534,12 +1536,12 @@ test('long and short day names', () => {
 })
 ```
 
-- [ ] **Step 3: Run them and see them fail**
+- [x] **Step 3: Run them and see them fail**
 
 Run: `yarn test src/i18n`
 Expected: FAIL, the three new functions are not exported. The i18n key-parity tests already pass.
 
-- [ ] **Step 4: Implement the formatters** (append to `src/i18n/format.ts`)
+- [x] **Step 4: Implement the formatters** (append to `src/i18n/format.ts`)
 
 ```ts
 /** Kronor with one decimal under 10 kr (Day and Week, where amounts are small), else whole kronor. */
@@ -1565,7 +1567,7 @@ export function formatDayLong(day: string, lang: Lang): string {
 export const formatDayShort = (day: string, lang: Lang) => formatDayLabel(noonUtc(day), lang)
 ```
 
-- [ ] **Step 5: Write the failing Sidebar test** (`src/components/Sidebar.range.test.tsx`)
+- [x] **Step 5: Write the failing Sidebar test** (`src/components/Sidebar.range.test.tsx`)
 
 ```tsx
 import { expect, test } from 'vitest'
@@ -1605,7 +1607,7 @@ test('no comparison yet explains the eSett delay', () => {
 Run: `yarn test src/components/Sidebar.range.test.tsx`
 Expected: FAIL (the `range` prop is unknown; the heading is "You saved 3 kr").
 
-- [ ] **Step 6: Implement**
+- [x] **Step 6: Implement**
 
 In `src/components/verdictText.ts`:
 - Import `formatKrSmall`.
@@ -1618,12 +1620,12 @@ In `src/components/Sidebar.tsx`:
 - Call `verdictText(v, t, lang, year, firstProfileMonth, range)`.
 - Change the energy cost metric to `[t('metrics.totalCost'), range ? formatKrSmall(v.totalCost, lang) : formatKr(v.totalCost, lang)]` (import `formatKrSmall`).
 
-- [ ] **Step 7: Run everything and see it pass**
+- [x] **Step 7: Run everything and see it pass**
 
 Run: `yarn test && yarn tsc --noEmit -p .`
 Expected: all pass.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add src/i18n src/components/verdictText.ts src/components/Sidebar.tsx src/components/Sidebar.range.test.tsx
@@ -1651,7 +1653,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   - **`TopBar`** gets the required props `maxDay: string` (yesterday) and `maxWeek: string` (current week).
   - **`PeriodMenu`** gets the required props `lastDay: string` and `lastWeek: string`. Its buttons are ordered Day, Week, Month, Year, Last 32 days.
 
-- [ ] **Step 1: Write the failing label test** (`src/components/periodLabels.test.ts`)
+- [x] **Step 1: Write the failing label test** (`src/components/periodLabels.test.ts`)
 
 ```ts
 import { expect, test } from 'vitest'
@@ -1676,7 +1678,7 @@ test('a week without a finished day yet is named plainly', () => {
 Run: `yarn test src/components/periodLabels.test.ts`
 Expected: FAIL, cannot resolve `./periodLabels`.
 
-- [ ] **Step 2: Implement** `src/components/periodLabels.ts`
+- [x] **Step 2: Implement** `src/components/periodLabels.ts`
 
 ```ts
 import type { Lang, MessageKey } from '../i18n'
@@ -1699,7 +1701,7 @@ export function weekHeader(week: string, maxDay: string, t: T, lang: Lang): stri
 
 Run: `yarn test src/components/periodLabels.test.ts`. Expected: PASS.
 
-- [ ] **Step 3: Write the failing TopBar tests** (append to `src/components/TopBar.test.tsx`)
+- [x] **Step 3: Write the failing TopBar tests** (append to `src/components/TopBar.test.tsx`)
 
 First, update **every** existing `<TopBar ... />` in that file to also pass `maxDay="2026-12-04" maxWeek="2026-W49"`. Then append:
 
@@ -1749,7 +1751,7 @@ test('week arrows step one week, stop at the current week and say "so far"', asy
 Run: `yarn test src/components/TopBar.test.tsx`
 Expected: FAIL (no Day/Week buttons).
 
-- [ ] **Step 4: Implement `StepNav`** (`src/components/StepNav.tsx`), which uses the same keyboard rules as `MonthNav`
+- [x] **Step 4: Implement `StepNav`** (`src/components/StepNav.tsx`), which uses the same keyboard rules as `MonthNav`
 
 ```tsx
 import { useEffect } from 'react'
@@ -1796,7 +1798,7 @@ export function StepNav(props: {
 }
 ```
 
-- [ ] **Step 5: Wire up `PeriodMenu`, `TopBar` and `App`**
+- [x] **Step 5: Wire up `PeriodMenu`, `TopBar` and `App`**
 
 Replace the body of `PeriodMenu` so it takes `lastDay: string; lastWeek: string` as well. It renders five buttons in the order Day, Week, Month, Year, Last 32 days. Each uses `aria-pressed={props.period.kind === '<kind>'}` and does nothing when already selected, like the existing buttons:
 - **Day:** calls `props.onChange({ kind: 'day', day: props.lastDay })`, label `t('period.day')`.
@@ -1835,12 +1837,12 @@ In `App.tsx`:
 - Pass `maxDay={yesterdayKey(now())}` and `maxWeek={currentWeek(now())}` to `<TopBar>`.
 - Extend `periodLabel` so `day` uses `formatDayLong(view.period.day, lang)` and `week` uses `weekHeader(view.period.week, yesterdayKey(now()), t, lang)`.
 
-- [ ] **Step 6: Run everything and see it pass**
+- [x] **Step 6: Run everything and see it pass**
 
 Run: `yarn test && yarn tsc --noEmit -p .`
 Expected: all pass. The existing TopBar tests still pass once their extra props are added.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add src/components src/App.tsx
@@ -1871,7 +1873,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   - `RangeContent({ kind, state, dayPrices, onRetry })`
   - `ChartCard` gets the prop `footnote?: string`, shown under the chart.
 
-- [ ] **Step 1: Write the failing chart-data test** (`src/components/dayChartData.test.ts`)
+- [x] **Step 1: Write the failing chart-data test** (`src/components/dayChartData.test.ts`)
 
 ```ts
 import { expect, test } from 'vitest'
@@ -1949,7 +1951,7 @@ test('screen-reader summary names the peak hour and the price range', () => {
 Run: `yarn test src/components/dayChartData.test.ts`
 Expected: FAIL, cannot resolve `./dayChartData`.
 
-- [ ] **Step 2: Implement** `src/components/dayChartData.ts`
+- [x] **Step 2: Implement** `src/components/dayChartData.ts`
 
 ```ts
 import type { ChartData } from 'chart.js'
@@ -2028,7 +2030,7 @@ export function daySummary(day: ApiPeriod, prices15: ApiPrice[] | null, t: T, la
 Run: `yarn test src/components/dayChartData.test.ts`
 Expected: PASS. If TypeScript rejects `xAxisID`/`stepped` on the mixed dataset type, keep the values and cast the dataset object `as Mixed['datasets'][number]`. The values must not change, because the test reads them.
 
-- [ ] **Step 3: Implement `DayChart`** (`src/components/DayChart.tsx`)
+- [x] **Step 3: Implement `DayChart`** (`src/components/DayChart.tsx`)
 
 ```tsx
 import { useId, useMemo } from 'react'
@@ -2089,7 +2091,7 @@ export function DayChart({ day, prices15 }: { day: ApiPeriod; prices15: ApiPrice
 
 (`describedBy` is already exported from `chartData.ts`; `HourlyChart` uses it.)
 
-- [ ] **Step 4: `ChartCard` footnote**
+- [x] **Step 4: `ChartCard` footnote**
 
 In `src/components/ChartCard.tsx`, add the prop `footnote?: string`. Directly after the `<div className="chart-card-canvas">…</div>` line, add:
 
@@ -2107,7 +2109,7 @@ In `src/components/ChartCard.css`, append:
 }
 ```
 
-- [ ] **Step 5: `RangeContent` for the Day page** (`src/components/RangeContent.tsx`)
+- [x] **Step 5: `RangeContent` for the Day page** (`src/components/RangeContent.tsx`)
 
 ```tsx
 import type { DayPricesState } from '../state/useDayPrices'
@@ -2160,7 +2162,7 @@ export function RangeContent(props: { kind: 'day' | 'week'; state: RangeState; d
 
 (Task 8 adds the week branch.)
 
-- [ ] **Step 6: Wire up `App.tsx`**
+- [x] **Step 6: Wire up `App.tsx`**
 
 - Import `useRangeData`, `useDayPrices` and `RangeContent`.
 - After `const period = usePeriodData(...)`, add:
@@ -2191,12 +2193,12 @@ export function RangeContent(props: { kind: 'day' | 'week'; state: RangeState; d
     const verdict = v ? verdictText(v, t, lang, undefined, null, !!rangeKind) : null
 ```
 
-- [ ] **Step 7: Run everything and see it pass**
+- [x] **Step 7: Run everything and see it pass**
 
 Run: `yarn test && yarn tsc --noEmit -p .`
 Expected: all pass.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add src/components src/App.tsx
@@ -2219,7 +2221,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 - Consumes: everything above, plus the existing `DailyChart({ days })` and `HourlyChart({ hourly })`.
 - Produces: the finished Day and Week pages.
 
-- [ ] **Step 1: Write the failing app tests** (append to `src/App.test.tsx`)
+- [x] **Step 1: Write the failing app tests** (append to `src/App.test.tsx`)
 
 At the top, add `import { makeMonth } from './test/rangeFixture'` and `import { clearDayPriceMemory } from './state/useDayPrices'`. Call `clearDayPriceMemory()` in the existing `beforeEach`. The app's `now` there is `2026-11-15T12:00:00Z`, so yesterday is 2026-11-14 and the current week is 2026-W46.
 
@@ -2307,12 +2309,12 @@ test('Week: the current week reads "so far"', async () => {
 })
 ```
 
-- [ ] **Step 2: Run them and see the week ones fail**
+- [x] **Step 2: Run them and see the week ones fail**
 
 Run: `yarn test src/App.test.tsx`
 Expected: the Day tests pass (from Task 7), and the Week tests FAIL (the day chart is shown for weeks).
 
-- [ ] **Step 3: Add the week branch** to `RangeContent.tsx`
+- [x] **Step 3: Add the week branch** to `RangeContent.tsx`
 
 Import `DailyChart` and `HourlyChart`. Replace the final `return (...)` with:
 
@@ -2351,12 +2353,12 @@ Import `DailyChart` and `HourlyChart`. Replace the final `return (...)` with:
   )
 ```
 
-- [ ] **Step 4: Run the whole suite and see it pass**
+- [x] **Step 4: Run the whole suite and see it pass**
 
 Run: `make test && yarn tsc --noEmit -p .`
 Expected: every frontend test (Stockholm and UTC runs) and every Go package passes.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/components/RangeContent.tsx src/App.test.tsx
@@ -2373,20 +2375,20 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 This task needs the owner's real token and Docker on the home server, so the controlling session does it.
 
-- [ ] **Step 1: Fake-data check and screenshots.**
+- [x] **Step 1: Fake-data check and screenshots.**
   - Run `docker compose -f docker-compose.verify.yml up -d --build`.
   - Open `http://localhost:3001/?day=<yesterday>` and `?week=<current week>`.
   - Check by eye: the 15-minute stepped line, the typical-home line, and the Week charts.
   - Save `docs/screenshots/day.png` and `docs/screenshots/week.png` (1280 × 900, headless Chromium as before).
   - Then `docker compose -f docker-compose.verify.yml down` and remove its volume.
-- [ ] **Step 2: Real-data check.**
+- [x] **Step 2: Real-data check.**
   - Run `make up`.
   - For November 2026, add up the 30 day figures and the week figures (clipped to November) from the browser, or with a small script over `/api/period`, and compare them with the month figure. They must agree within 0.01 kr.
   - Open yesterday's Day page: it has a savings figure and a 15-minute line.
   - Run `docker network disconnect hourwise_default hourwise`. Reload a Day page that is not cached and check the fallback note, then reconnect with `docker network connect hourwise_default hourwise`.
-- [ ] **Step 3: Docs.**
+- [x] **Step 3: Docs.**
   - **README:** add "Day view" and "Week view" sections next to "Year view", with the screenshots. Say that 15-minute prices are shown but usage is hourly (Tibber offers no 15-minute usage).
   - **`docs/decisions.md`:** add a dated entry with the decisions from the spec, including the spec correction about the contract price.
   - **Spec status:** set it to "Implemented".
   - **This plan:** mark the steps as done and add a short status line at the top.
-- [ ] **Step 4: Commit, merge locally and report.** Commit the docs. Ask the owner before merging into master and before pushing.
+- [x] **Step 4: Commit, merge locally and report.** Commit the docs. Ask the owner before merging into master and before pushing.

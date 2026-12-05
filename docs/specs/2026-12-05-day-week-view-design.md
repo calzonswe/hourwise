@@ -1,6 +1,6 @@
 # Day and week views — design
 
-- **Status:** Approved 2026-12-05. Corrected the same day (before any code): Day and Week savings use the month's contract price; see "How the savings are worked out".
+- **Status:** Implemented 2026-12-05 (approved and corrected before any code: Day and Week savings use the month's contract price; deviations and rulings recorded in `docs/decisions.md`).
 - **Builds on:** `docs/specs/2026-12-04-modernize-and-redesign-design.md` (month view, calculation, layout, i18n), `docs/specs/2026-12-05-local-storage-design.md` (saved months), `docs/specs/2026-12-05-year-view-design.md` (browser adds up month answers).
 
 ## Goal
