@@ -173,6 +173,13 @@ func (h *handlers) collectPass(ctx context.Context) error {
 	fetched, skipped := 0, 0
 	err := h.runPass(ctx, &fetched, &skipped)
 	now := h.d.Now()
+	if errors.Is(err, errWriteStopped) {
+		h.colMu.Lock()
+		h.col.Downloading = nil
+		h.colMu.Unlock()
+		h.d.Log.Warn("storage update stopped: saving to disk failed (see the error above); next try in an hour")
+		return nil
+	}
 	if errors.Is(err, errSwitchedOff) {
 		h.colMu.Lock()
 		h.col.Downloading = nil
@@ -206,6 +213,9 @@ func (h *handlers) runPass(ctx context.Context, fetched, skipped *int) error {
 	}
 	now := h.d.Now()
 	current := now.In(period.Stockholm).Format("2006-01")
+	h.colMu.Lock()
+	h.passFails = h.writeFails
+	h.colMu.Unlock()
 	for _, home := range homes {
 		if !storage.ValidHomeID(home.ID) {
 			continue
@@ -241,6 +251,17 @@ func (h *handlers) canContinue(ctx context.Context) error {
 // errSwitchedOff ends a pass quietly; it is not a failure.
 var errSwitchedOff = errors.New("storage switched off")
 
+// errWriteStopped ends a pass after a failed save: the job stops writing
+// until the next pass. It is shown as writeError, not as a Tibber error.
+var errWriteStopped = errors.New("saving to disk failed")
+
+// writeFailedThisPass is true when a save failed since the pass started.
+func (h *handlers) writeFailedThisPass() bool {
+	h.colMu.Lock()
+	defer h.colMu.Unlock()
+	return h.writeFails != h.passFails
+}
+
 func (h *handlers) collectHome(ctx context.Context, home tibber.Home, current string, fetched, skipped *int) error {
 	now := h.d.Now()
 	// Step 1: keep unsettled months fresh.
@@ -270,6 +291,9 @@ func (h *handlers) collectHome(ctx context.Context, home tibber.Home, current st
 		}
 		if _, err := h.fetchMonth(ctx, home, ym); err != nil {
 			return err
+		}
+		if h.writeFailedThisPass() {
+			return errWriteStopped
 		}
 		if err := h.pause(ctx); err != nil {
 			return err
@@ -304,6 +328,9 @@ func (h *handlers) collectHome(ctx context.Context, home tibber.Home, current st
 		}
 		if err != nil {
 			return err
+		}
+		if h.writeFailedThisPass() {
+			return errWriteStopped
 		}
 		ok, err := responseHasConsumption(b)
 		if err != nil {

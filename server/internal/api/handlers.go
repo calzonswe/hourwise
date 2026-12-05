@@ -25,9 +25,11 @@ type handlers struct {
 	stMu sync.Mutex // guards st
 	st   storage.Settings
 
-	colMu sync.Mutex // guards col
-	col   CollectorStatus
-	wake  chan struct{} // buffered 1: asks the collector to start a pass now
+	colMu      sync.Mutex // guards col and writeFails
+	col        CollectorStatus
+	writeFails int           // counts failed saves; the collector stops a pass when it grows
+	passFails  int           // writeFails when the running pass started
+	wake       chan struct{} // buffered 1: asks the collector to start a pass now
 	// sleep pauses between months; tests replace it.
 	sleep func(ctx context.Context, d time.Duration) error
 	// onEnable runs after storage is switched on; the Server sets it to Wake.
@@ -566,6 +568,7 @@ func (h *handlers) ensureSaved(home tibber.Home, p period.Period, b []byte) {
 func (h *handlers) recordWriteError(err error) {
 	h.colMu.Lock()
 	h.col.WriteError = "write_failed"
+	h.writeFails++
 	h.colMu.Unlock()
 }
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -379,5 +380,42 @@ func TestDeleteThenViewRecreatesFile(t *testing.T) {
 	get(t, r, novPath)
 	if m, ok := st.ReadMonth("h1", "2026-11"); !ok || !m.Settled {
 		t.Fatalf("not recreated: ok=%v", ok)
+	}
+}
+
+// A write failure stops the pass: no more upstream fetches until the next
+// pass. It is a write error, not a Tibber error.
+func TestWriteFailureStopsThePass(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("permissions are not enforced for root")
+	}
+	s, ht, _ := collectorSetup(t)
+	dir := t.TempDir()
+	store, err := storage.Open(dir, logrus.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.SaveSettings(storage.Settings{Enabled: true})
+	s.h.d.Store = store
+	homes := filepath.Join(dir, "homes")
+	if err := os.Chmod(homes, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(homes, 0o700) })
+	if err := s.h.collectPass(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(ht.fetched) != 1 {
+		t.Fatalf("kept fetching after a write failure: %d fetches", len(ht.fetched))
+	}
+	st := s.h.collectorStatus()
+	if st.WriteError != "write_failed" || st.LastError != nil || st.Downloading != nil {
+		t.Fatalf("%+v", st)
+	}
+	// The next pass tries again (and succeeds once the disk is fine).
+	os.Chmod(homes, 0o700)
+	s.h.collectPass(context.Background())
+	if _, ok := store.ReadMonth("h1", "2026-10"); !ok || s.h.collectorStatus().WriteError != "" {
+		t.Fatal("next pass did not write")
 	}
 }
