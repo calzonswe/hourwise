@@ -173,3 +173,121 @@ test('announces the period and verdict once in a persistent status element', asy
   expect(status).toBeDefined()
   expect(status).toHaveTextContent(/October 2026: (You saved|Hourly metering cost you)/)
 })
+
+// --- Year page ---
+
+function mockYear(periodFor: (month: string, call: number) => [number, unknown]) {
+  const calls: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const [path, query] = url.split('?')
+      if (path === '/api/period') {
+        const month = new URLSearchParams(query).get('month') ?? ''
+        calls.push(month)
+        const [status, body] = periodFor(month, calls.filter((m) => m === month).length)
+        return new Response(JSON.stringify(body), { status })
+      }
+      const [status, body] = okRoutes[path as keyof typeof okRoutes] ?? [404, { error: 'not_found' }]
+      return new Response(JSON.stringify(body), { status })
+    })
+  )
+  return calls
+}
+
+test('the year page shows the year verdict and both charts', async () => {
+  window.history.replaceState(null, '', '/?year=2024')
+  const calls = mockYear(() => [200, octoberApiPeriod()])
+  renderApp()
+  expect(await screen.findByRole('heading', { name: /^In 2024 you saved/ })).toBeInTheDocument()
+  await waitFor(() => expect(calls).toHaveLength(12))
+  expect(screen.getByRole('heading', { name: 'Month by month' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'By hour of day' })).toBeInTheDocument()
+  expect(screen.getAllByTestId('chart')).toHaveLength(2)
+  await waitFor(() => expect(screen.getAllByRole('status').some((el) => /^2024: In 2024 you saved/.test(el.textContent ?? ''))).toBe(true))
+})
+
+test('a failed month is named and Try again refetches only that month', async () => {
+  window.history.replaceState(null, '', '/?year=2024')
+  const calls = mockYear((month, n) =>
+    month === '2024-03' && n === 1 ? [502, { error: 'tibber_unreachable' }] : [200, octoberApiPeriod()]
+  )
+  renderApp()
+  expect(await screen.findByText("March couldn't be loaded")).toBeInTheDocument()
+  await waitFor(() => expect(calls).toHaveLength(12))
+  expect(screen.getByText('Based on 11 of 12 months')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(screen.queryByText("March couldn't be loaded")).not.toBeInTheDocument())
+  expect(calls).toHaveLength(13)
+  expect(calls[12]).toBe('2024-03')
+  expect(screen.queryByText(/Based on .* months/)).not.toBeInTheDocument()
+})
+
+test('the Month button goes from the year to January of that year', async () => {
+  window.history.replaceState(null, '', '/?year=2024')
+  mockYear(() => [200, octoberApiPeriod()])
+  renderApp()
+  await screen.findByRole('heading', { name: /^In 2024 you saved/ })
+  await userEvent.click(screen.getByRole('button', { name: 'Month' }))
+  expect(window.location.search).toBe('?month=2024-01')
+  expect(await screen.findByText('January 2024')).toBeInTheDocument()
+})
+
+test('a year without any usage shows the empty state and stops stepping back', async () => {
+  window.history.replaceState(null, '', '/?year=2019')
+  mockYear(() => [200, { ...octoberApiPeriod(), consumption: [], profile: [], profileAvailable: false }])
+  renderApp()
+  expect(await screen.findByText(en['state.empty'])).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Previous year' })).toBeDisabled())
+  expect(screen.queryByText('Month by month')).not.toBeInTheDocument()
+})
+
+test('a year without a comparison says so and still shows the month chart', async () => {
+  window.history.replaceState(null, '', '/?year=2022')
+  mockYear(() => [200, { ...octoberApiPeriod(), profile: [], profileAvailable: false }])
+  renderApp()
+  expect(await screen.findByRole('heading', { name: /^No comparison for 2022/ })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Month by month' })).toBeInTheDocument()
+})
+
+test('a token rejected while loading the year leads to the setup screen', async () => {
+  window.history.replaceState(null, '', '/?year=2024')
+  mockYear(() => [401, { error: 'token_rejected' }])
+  renderApp()
+  expect(await screen.findByRole('heading', { name: 'Connect your Tibber account' })).toBeInTheDocument()
+})
+
+test('the current year has a "so far" caption and stops at the current month', async () => {
+  window.history.replaceState(null, '', '/?year=2026')
+  const calls = mockYear(() => [200, octoberApiPeriod()])
+  renderApp()
+  expect(await screen.findByText(/^2026 so far \(1 Jan – 15 Nov\)$/)).toBeInTheDocument()
+  await waitFor(() => expect(calls).toHaveLength(11))
+})
+
+test('while a year loads, the status line names the month being fetched', async () => {
+  window.history.replaceState(null, '', '/?year=2024')
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const path = url.split('?')[0]
+      if (path === '/api/period') return new Promise<Response>(() => {})
+      const [status, body] = okRoutes[path as keyof typeof okRoutes]
+      return new Response(JSON.stringify(body), { status })
+    })
+  )
+  renderApp()
+  await waitFor(() =>
+    expect(screen.getAllByRole('status').some((el) => el.textContent === 'Loading January…')).toBe(true)
+  )
+  expect(screen.getByRole('heading', { name: 'Month by month' })).toBeInTheDocument()
+})
+
+test('every month failing shows the failed note with Try again instead of a verdict', async () => {
+  window.history.replaceState(null, '', '/?year=2024')
+  mockYear(() => [502, { error: 'tibber_unreachable' }])
+  renderApp()
+  expect(await screen.findByText(/^January, February, .*December couldn't be loaded$/)).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'By hour of day' })).not.toBeInTheDocument()
+})

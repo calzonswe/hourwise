@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getHomes, getStatus, toApiError } from './api/client'
 import type { ApiError, ApiHome, ApiStatus } from './api/types'
 import { summarize } from './calc/summary'
+import { summarizeYear, type YearSummary } from './calc/year'
 import { AboutPanel } from './components/AboutPanel'
 import { ChartCard } from './components/ChartCard'
 import { DailyChart } from './components/DailyChart'
 import { HourlyChart } from './components/HourlyChart'
+import { MonthlyChart } from './components/MonthlyChart'
 import { SettingsPanel } from './components/SettingsPanel'
 import { SetupScreen } from './components/SetupScreen'
 import { Sidebar } from './components/Sidebar'
@@ -13,9 +15,10 @@ import { EmptyView, ErrorView, LoadingView } from './components/StateViews'
 import { TopBar } from './components/TopBar'
 import { savedNote } from './components/storageText'
 import { verdictText } from './components/verdictText'
-import { useI18n } from './i18n'
-import { formatMonth, formatSoFar } from './i18n/format'
+import { useI18n, type Lang } from './i18n'
+import { formatDayLabel, formatMonth, formatMonthList, formatMonthLong, formatMonthRuns, formatSoFar } from './i18n/format'
 import { usePeriodData } from './state/usePeriodData'
+import { useYearData } from './state/useYearData'
 import { stockholmMonth, stockholmYear, useViewState } from './state/viewState'
 import './App.css'
 
@@ -66,6 +69,14 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
   const periodData = period.status === 'ready' ? period.data : null
   // Depend on the data object, not the hook result, so the maths runs once per period.
   const summary = useMemo(() => (periodData ? summarize(periodData) : null), [periodData])
+  const yearSel = view.period.kind === 'year' ? view.period.year : null
+  const yearData = useYearData(homeId, yearSel, now)
+  const yearMonths = yearData.months
+  // Depend on the months list, not the hook result, so the maths runs once per change.
+  const ys = useMemo(() => (yearSel ? summarizeYear(yearMonths) : null), [yearSel, yearMonths])
+  const yearBusy = yearMonths.some((m) => m.status === 'loading')
+  const yearAllReady = yearMonths.length > 0 && yearMonths.every((m) => m.status === 'ready')
+  const yearEmpty = !!ys && yearAllReady && ys.verdict.kind === 'empty'
   const retryPeriod = period.retry
   const retryAll = useCallback(() => {
     setAttempt((a) => a + 1)
@@ -79,8 +90,16 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
       : view.period.kind === 'year'
         ? view.period.year
         : t('period.last32')
-  const verdict = summary ? verdictText(summary.verdict, t, lang) : null
-  const announcement = verdict ? `${periodLabel}: ${verdict.heading}` : ''
+  let announcement = ''
+  if (ys && yearSel) {
+    const loading = yearMonths.find((m) => m.status === 'loading')
+    const text = verdictText(ys.verdict, t, lang, yearSel, ys.firstProfileMonth)
+    if (loading) announcement = t('year.loading', { month: formatMonthLong(loading.month, lang) })
+    else if (text) announcement = `${periodLabel}: ${text.heading}`
+  } else {
+    const verdict = summary ? verdictText(summary.verdict, t, lang) : null
+    announcement = verdict ? `${periodLabel}: ${verdict.heading}` : ''
+  }
 
   const openAbout = useCallback(() => setAboutOpen(true), [])
   const closeAbout = useCallback(() => setAboutOpen(false), [])
@@ -95,12 +114,27 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
   if (status.state === 'ready' && status.value.tokenValid === false) return <SetupScreen reason="rejected" />
   if (homes.state === 'error' && homes.error.code === 'token_rejected') return <SetupScreen reason="rejected" />
   if (period.status === 'error' && period.error.code === 'token_rejected') return <SetupScreen reason="rejected" />
+  if (yearSel && yearData.tokenRejected) return <SetupScreen reason="rejected" />
 
   let content
   if (status.state === 'error') content = <ErrorView error={status.error} onRetry={retryAll} />
   else if (homes.state === 'error') content = <ErrorView error={homes.error} onRetry={retryAll} />
   else if (status.state === 'loading' || homes.state === 'loading') content = <LoadingView />
   else if (homeList.length === 0) content = <EmptyView messageKey="state.noHomes" />
+  else if (ys && yearSel)
+    content = (
+      <YearContent
+        year={yearSel}
+        ys={ys}
+        busy={yearBusy}
+        empty={yearEmpty}
+        now={now()}
+        lang={lang}
+        t={t}
+        onRetry={yearData.retry}
+        onOpenMonth={(month) => setView({ ...view, period: { kind: 'month', month } })}
+      />
+    )
   else if (period.status === 'error') content = <ErrorView error={period.error} onRetry={period.retry} />
   else if (!summary) content = <LoadingView />
   else if (summary.verdict.kind === 'empty') content = <EmptyView messageKey="state.empty" />
@@ -146,7 +180,7 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
         view={view}
         maxMonth={maxMonth}
         maxYear={stockholmYear(now())}
-        yearEmpty={false}
+        yearEmpty={yearEmpty}
         onViewChange={setView}
         onOpenAbout={openAbout}
         onOpenSettings={openSettings}
@@ -161,3 +195,95 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
     </div>
   )
 }
+
+type T = ReturnType<typeof useI18n>['t']
+
+/** The year page: sidebar for the year, the month-by-month chart and the hour-of-day chart. */
+function YearContent(props: {
+  year: string
+  ys: YearSummary
+  /** a month request is running */
+  busy: boolean
+  /** every month loaded and none had usage */
+  empty: boolean
+  now: Date
+  lang: Lang
+  t: T
+  onRetry: () => void
+  onOpenMonth: (month: string) => void
+}) {
+  const { year, ys, busy, now, lang, t } = props
+  if (props.empty) return <EmptyView messageKey="state.empty" />
+
+  // Months still waiting in the queue are not failures while others are loading;
+  // once nothing is running (e.g. after a rate limit) they are.
+  const failedMonths = ys.rows
+    .filter((r) => r.status === 'failed' || (!busy && r.status === 'not-started'))
+    .map((r) => r.month)
+  const failed =
+    failedMonths.length > 0
+      ? { text: capitalize(t('year.failed', { months: formatMonthList(failedMonths, lang) })), onRetry: props.onRetry }
+      : undefined
+  const n = ys.comparableMonths.length
+  const m = ys.rows.length
+  const coverage = n > 0 && n < m ? t('year.coverage', { n, m }) : undefined
+  const areaPriceLabel = ys.areaMonths
+    ? t('metrics.areaPriceRange', { range: formatMonthRuns(ys.areaMonths, lang) })
+    : undefined
+  const savedNotes = [
+    ...new Set(ys.sources.map((s) => savedNote(s, t, lang)).filter((x): x is string => x !== null)),
+  ]
+  const caption =
+    stockholmYear(now) === year
+      ? t('period.yearSoFar', {
+          year,
+          range: `${formatDayLabel(new Date(`${year}-01-01T12:00:00Z`), lang)} – ${formatDayLabel(now, lang)}`,
+        })
+      : undefined
+  const hasData = ys.verdict.kind !== 'empty'
+
+  return (
+    <div className="layout">
+      {hasData ? (
+        <Sidebar
+          summary={{ verdict: ys.verdict, daysCovered: 0, expectedDays: 0 }}
+          year={year}
+          firstProfileMonth={ys.firstProfileMonth}
+          caption={caption}
+          coverage={coverage}
+          areaPriceLabel={areaPriceLabel}
+          failed={failed}
+          corrections={ys.corrections}
+          savedNotes={savedNotes}
+        />
+      ) : failed && !busy ? (
+        <section className="layout-sidebar">
+          {caption && <p className="period-caption">{caption}</p>}
+          <div className="card state-card" role="alert">
+            <p>{failed.text}</p>
+            <button type="button" className="button" onClick={failed.onRetry}>
+              {t('error.retry')}
+            </button>
+          </div>
+        </section>
+      ) : (
+        <div className="skeleton skeleton-sidebar" aria-busy="true" />
+      )}
+      <div className="layout-main">
+        <ChartCard title={t('chart.monthly.title')} explain={t('chart.monthly.explain')}>
+          <MonthlyChart rows={ys.rows} onOpenMonth={props.onOpenMonth} />
+        </ChartCard>
+        {/* No usage yet means no hour-of-day shares (they would be NaN). */}
+        {hasData ? (
+          <ChartCard title={t('chart.hourly.title')} explain={t('chart.hourly.explain')}>
+            <HourlyChart hourly={ys.hourly} />
+          </ChartCard>
+        ) : (
+          busy && <div className="skeleton skeleton-chart" />
+        )}
+      </div>
+    </div>
+  )
+}
+
+const capitalize = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1)
