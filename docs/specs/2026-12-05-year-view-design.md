@@ -1,6 +1,6 @@
 # Year view — design
 
-- **Status:** Approved in conversation 2026-12-05; awaiting review of this written spec.
+- **Status:** Approved 2026-12-05 (design and written spec).
 - **Depends on:** local data storage (separate spec, brainstormed next). Build order: storage first, then this year view. The year view works without storage too (see "Errors and edge cases").
 - **Builds on:** `docs/specs/2026-12-04-modernize-and-redesign-design.md` (month view, calculation, layout, i18n).
 
