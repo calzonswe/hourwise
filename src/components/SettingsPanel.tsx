@@ -40,6 +40,11 @@ export function SettingsPanel({
   // Which action is waiting for a password (the field is only shown then).
   const [askFor, setAskFor] = useState<Action | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const [loadError, setLoadError] = useState(false)
+  const [retryTick, setRetryTick] = useState(0)
+  const [focusAfter, setFocusAfter] = useState<'delete' | 'switch' | null>(null)
+  const deleteRef = useRef<HTMLButtonElement>(null)
+  const switchRef = useRef<HTMLButtonElement>(null)
 
   const onCloseRef = useRef(onClose)
   const apiRef = useRef(api)
@@ -61,6 +66,7 @@ export function SettingsPanel({
       setAskFor(null)
       setConfirming(false)
       setErrorCode(null)
+      setLoadError(false)
       if (opener && opener.isConnected) opener.focus()
     }
   }, [open])
@@ -70,13 +76,20 @@ export function SettingsPanel({
     if (!open) return
     let cancelled = false
     apiRef.current.getStorage().then(
-      (s) => !cancelled && setStatus(s),
-      (e) => console.error('settings: could not load storage status', e)
+      (s) => {
+        if (cancelled) return
+        setStatus(s)
+        setLoadError(false)
+      },
+      (e) => {
+        console.error('settings: could not load storage status', e)
+        if (!cancelled) setLoadError(true)
+      }
     )
     return () => {
       cancelled = true
     }
-  }, [open])
+  }, [open, retryTick])
 
   // While the server downloads history, refresh every 5 s.
   const downloading = open && !!status?.downloading
@@ -85,8 +98,15 @@ export function SettingsPanel({
     let cancelled = false
     const id = window.setInterval(() => {
       apiRef.current.getStorage().then(
-        (s) => !cancelled && setStatus(s),
-        (e) => console.error('settings: could not refresh storage status', e)
+        (s) => {
+          if (cancelled) return
+          setStatus(s)
+          setLoadError(false)
+        },
+        (e) => {
+          console.error('settings: could not refresh storage status', e)
+          if (!cancelled) setLoadError(true)
+        }
       )
     }, POLL_MS)
     return () => {
@@ -102,6 +122,15 @@ export function SettingsPanel({
     if (confirming) cancelRef.current?.focus()
   }, [confirming])
 
+  useEffect(() => {
+    if (!focusAfter) return
+    const el = focusAfter === 'delete' ? deleteRef.current : switchRef.current
+    if (el) {
+      el.focus()
+      setFocusAfter(null)
+    }
+  }, [focusAfter, status, confirming])
+
   const run = useCallback(
     async (action: Action, pw: string) => {
       if (!status) return
@@ -115,6 +144,7 @@ export function SettingsPanel({
         setStatus(next)
         setAskFor(null)
         setConfirming(false)
+        setFocusAfter('switch')
       } catch (e) {
         const code = e instanceof ApiError ? e.code : 'unknown'
         console.error('settings: storage request failed', code)
@@ -143,9 +173,11 @@ export function SettingsPanel({
         ? t('storage.writeError')
         : errorCode === 'storage_unavailable'
           ? t('storage.unavailable')
-          : errorCode
-            ? t('storage.reason.internal')
-            : null
+          : errorCode === 'unknown' || errorCode === 'server_unreachable'
+            ? t('storage.loadFailed')
+            : errorCode
+              ? t('storage.reason.internal')
+              : null
 
   const lines = status ? storageLines(status, t, lang, new Date()) : []
 
@@ -166,6 +198,7 @@ export function SettingsPanel({
           <div className="settings-row">
             <span id="storage-switch-label">{t('storage.switch')}</span>
             <button
+              ref={switchRef}
               type="button"
               role="switch"
               className="settings-switch"
@@ -174,6 +207,14 @@ export function SettingsPanel({
               disabled={pending}
               onClick={() => start('toggle')}
             />
+          </div>
+        )}
+        {loadError && (
+          <div role="alert" className="settings-error">
+            <p>{t('storage.loadFailed')}</p>
+            <button type="button" className="button settings-button" onClick={() => setRetryTick((n) => n + 1)}>
+              {t('error.retry')}
+            </button>
           </div>
         )}
         {status?.available && <p className="about-meta">{t('storage.explain')}</p>}
@@ -215,6 +256,7 @@ export function SettingsPanel({
 
         {status?.available && status.months > 0 && !confirming && (
           <button
+            ref={deleteRef}
             type="button"
             className="button settings-button settings-delete"
             disabled={pending}
@@ -239,6 +281,7 @@ export function SettingsPanel({
                   setConfirming(false)
                   setAskFor(null)
                   setErrorCode(null)
+                  setFocusAfter('delete')
                 }}>
                 {t('storage.cancel')}
               </button>

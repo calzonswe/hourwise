@@ -133,3 +133,80 @@ test('Escape closes; Swedish texts render', async () => {
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(onClose).toHaveBeenCalled()
 })
+
+test('load failure shows an alert and Try again re-fetches', async () => {
+  const api = makeApi(status())
+  api.getStorage.mockRejectedValueOnce(new ApiError('server_unreachable'))
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  show(api)
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the storage status')
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByRole('switch')).toBeInTheDocument()
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('a network failure on save is not called a server problem', async () => {
+  const api = makeApi(status())
+  api.setStorageEnabled.mockRejectedValueOnce(new ApiError('server_unreachable'))
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  show(api)
+  await userEvent.click(await screen.findByRole('switch'))
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Could not load the storage status')
+  expect(alert).not.toHaveTextContent('went wrong on the server')
+})
+
+test('password is cleared on close; focus goes to close button and back to opener', async () => {
+  const api = makeApi(status({ passwordRequired: true }))
+  const Harness = ({ open }: { open: boolean }) => (
+    <LanguageProvider initial="en">
+      <button>opener</button>
+      <SettingsPanel open={open} onClose={() => {}} api={api} />
+    </LanguageProvider>
+  )
+  const { rerender } = render(<Harness open={false} />)
+  screen.getByText('opener').focus()
+  rerender(<Harness open={true} />)
+  expect(screen.getByRole('button', { name: 'Close settings' })).toHaveFocus()
+  await userEvent.click(await screen.findByRole('switch'))
+  await userEvent.type(screen.getByLabelText('Settings password'), 'secret')
+  rerender(<Harness open={false} />)
+  expect(screen.getByText('opener')).toHaveFocus()
+  rerender(<Harness open={true} />)
+  expect(screen.queryByLabelText('Settings password')).not.toBeInTheDocument()
+  await userEvent.click(await screen.findByRole('switch'))
+  expect(api.setStorageEnabled).not.toHaveBeenCalled()
+  expect(screen.getByLabelText('Settings password')).toHaveValue('')
+})
+
+test('scrim click closes and the explanation is shown', async () => {
+  const onClose = vi.fn()
+  const { container } = show(makeApi(status()), onClose)
+  expect(await screen.findByText(/Keeps your history on this server/)).toBeInTheDocument()
+  await userEvent.click(container.querySelector('.about-scrim')!)
+  expect(onClose).toHaveBeenCalled()
+})
+
+test('delete with a required password, and focus is restored', async () => {
+  const api = makeApi(status({ enabled: true, passwordRequired: true, months: 4, firstMonth: '2026-01', lastMonth: '2026-04' }))
+  show(api)
+  const del = await screen.findByRole('button', { name: 'Delete saved data' })
+  await userEvent.click(del)
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByRole('button', { name: 'Delete saved data' })).toHaveFocus()
+  await userEvent.click(screen.getByRole('button', { name: 'Delete saved data' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  expect(api.deleteSavedData).not.toHaveBeenCalled()
+  await userEvent.type(screen.getByLabelText('Settings password'), 'pw')
+  await userEvent.click(screen.getByRole('button', { name: 'OK' }))
+  expect(api.deleteSavedData).toHaveBeenCalledWith('pw')
+  expect(await screen.findByRole('switch')).toHaveFocus()
+})
+
+test('Swedish switch, explanation and delete confirmation', async () => {
+  const api = makeApi(status({ enabled: true, months: 7, firstMonth: '2026-01', lastMonth: '2026-07' }))
+  show(api, vi.fn(), 'sv')
+  expect(await screen.findByText(/Sparar din historik/)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Radera sparad data' }))
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('Radera 7 sparade månader?')
+})

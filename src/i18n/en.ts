@@ -98,6 +98,7 @@ export const en = {
   'storage.cancel': 'Cancel',
   'storage.password': 'Settings password',
   'storage.passwordOk': 'OK',
+  'storage.loadFailed': 'Could not load the storage status. Check that the server is running.',
   'storage.wrongPassword': 'Wrong password.',
   'storage.savedNote': 'Saved data from {when} – {service} couldn\'t be reached.',
   'storage.savedNoteRate': 'Saved data from {when} – Tibber asked us to slow down.',
