@@ -120,7 +120,7 @@ Set `LOG_LEVEL=debug` in `.env` for more detail, then run `docker compose up -d`
 ## What happens when…
 
 - **…the server restarts or loses power?** Docker starts Off-peak again automatically (`restart: unless-stopped`). The in-memory cache is simply rebuilt. With storage on, the background download continues where it stopped (progress is simply the files on disk); half-written files are cleaned up at start.
-- **…Tibber is down?** Months you already opened stay visible; others show *Try again*.
+- **…Tibber is down (or the internet)?** With storage switched on, every saved month and the last 32 days (if those months are saved) are still shown, with a note *Saved data from …*. This also works after a restart during the outage; the home picker then shows the home ID instead of the address. With storage off, months you already opened since the last start stay visible; others show *Try again*. If Tibber rejects the token, the setup screen is shown either way.
 - **…the area data is late?** Your own numbers are shown; the comparison appears once eSett publishes.
 
 ## Known limitations
