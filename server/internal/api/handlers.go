@@ -450,6 +450,9 @@ func (h *handlers) savedFallback(home tibber.Home, p period.Period, err error) (
 	if !h.storageOn() {
 		return nil, false
 	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, tibber.ErrUnauthorized) || errors.Is(err, tibber.ErrNoToken) {
+		return nil, false
+	}
 	var reason string
 	var ue upstreamError
 	switch {

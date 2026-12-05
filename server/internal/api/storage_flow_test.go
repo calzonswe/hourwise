@@ -1,8 +1,12 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -147,21 +151,115 @@ func TestEmptyMonthIsNotSaved(t *testing.T) {
 
 func TestLast32FromSavedMonths(t *testing.T) {
 	_, _, d, clk := completeSetup(t)
-	d, _ = withStore(t, d, true)
+	d, st := withStore(t, d, true)
 	r := NewRouter(d)
 	get(t, r, "/api/period?home=h1&month=2026-11")
 	get(t, r, "/api/period?home=h1&month=2026-12")
+	// Make the two saved months differ in age.
+	old := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
+	nov, _ := st.ReadMonth("h1", "2026-11")
+	nov.FetchedAt = old
+	if err := st.WriteMonth(nov); err != nil {
+		t.Fatal(err)
+	}
 	ft2, _, d2, clk2 := completeSetup(t)
 	clk2.t = clk.t
 	d2.Store = d.Store
 	ft2.dataErr, ft2.generate = errors.New("dial failed"), false
 	var resp struct {
-		srcResp
+		Period struct {
+			From time.Time `json:"from"`
+			To   time.Time `json:"to"`
+		} `json:"period"`
+		Source struct {
+			Kind    string     `json:"kind"`
+			SavedAt *time.Time `json:"savedAt"`
+		} `json:"source"`
+		Consumption []struct {
+			Start time.Time `json:"start"`
+		} `json:"consumption"`
 		Gaps []string `json:"gaps"`
 	}
 	rec := get(t, NewRouter(d2), "/api/period?home=h1&range=last32")
-	decode(t, rec.Body.String(), &resp)
+	body := rec.Body.String()
+	decode(t, body, &resp)
 	if rec.Code != 200 || resp.Source.Kind != "saved" || len(resp.Consumption) == 0 {
-		t.Fatalf("%d %s", rec.Code, rec.Body.String()[:200])
+		t.Fatalf("%d %s", rec.Code, body)
+	}
+	if resp.Gaps == nil {
+		t.Fatalf("gaps must be an array: %s", body)
+	}
+	first, last := resp.Consumption[0].Start, resp.Consumption[len(resp.Consumption)-1].Start
+	if first.Before(resp.Period.From) || !last.Before(resp.Period.To) {
+		t.Fatalf("consumption %s..%s outside %s..%s", first, last, resp.Period.From, resp.Period.To)
+	}
+	if !first.Equal(resp.Period.From) {
+		t.Fatalf("first consumption %s, want period start %s", first, resp.Period.From)
+	}
+	if resp.Source.SavedAt == nil || !resp.Source.SavedAt.Equal(old) {
+		t.Fatalf("savedAt %v, want oldest %v", resp.Source.SavedAt, old)
+	}
+}
+
+// A saved copy must never hide a token problem or a cancelled request.
+func TestNoSavedFallbackForTokenErrorsOrCancel(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		code int
+	}{
+		{"unauthorized", tibber.ErrUnauthorized, 401},
+		{"no token", tibber.ErrNoToken, 503},
+		{"cancelled", fmt.Errorf("get: %w", context.Canceled), 499},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, _, d, clk := completeSetup(t)
+			clk.t = time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
+			d, _ = withStore(t, d, true)
+			get(t, NewRouter(d), novPath)
+			ft2, _, d2, clk2 := completeSetup(t)
+			clk2.t = clk.t
+			d2.Store = d.Store
+			ft2.dataErr, ft2.generate = tc.err, false
+			rec := get(t, NewRouter(d2), novPath)
+			if rec.Code != tc.code || strings.Contains(rec.Body.String(), `"saved"`) {
+				t.Fatalf("%d %s", rec.Code, rec.Body.String())
+			}
+		})
+	}
+}
+
+// A failed save is logged at error level; the request still succeeds.
+func TestWriteFailureIsLoggedAndRequestSucceeds(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("permissions are not enforced for root")
+	}
+	_, _, d, _ := completeSetup(t)
+	log, hook := newTestLogger()
+	d.Log = log
+	dir := t.TempDir()
+	st, err := storage.Open(dir, logrus.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.SaveSettings(storage.Settings{Enabled: true})
+	d.Store = st
+	if err := os.Chmod(filepath.Join(dir, "homes"), 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(filepath.Join(dir, "homes"), 0o700) })
+	rec := get(t, NewRouter(d), novPath)
+	if rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body.String())
+	}
+	found := false
+	for _, e := range hook.AllEntries() {
+		if e.Level == logrus.ErrorLevel && strings.Contains(e.Message, "could not save") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("no error log for failed save")
 	}
 }
