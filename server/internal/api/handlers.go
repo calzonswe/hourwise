@@ -1,7 +1,6 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -439,13 +438,15 @@ func (h *handlers) monthResponse(ctx context.Context, home tibber.Home, p period
 }
 
 // ensureSaved writes a live month to disk when it came from the memory cache
-// (for example viewed while storage was off) and no up-to-date file exists.
+// (for example viewed while storage was off) and no file exists yet.
 func (h *handlers) ensureSaved(home tibber.Home, p period.Period, b []byte) {
 	var resp periodResponse
 	if json.Unmarshal(b, &resp) != nil || resp.Source.Kind != "live" || !hasConsumption(resp) {
 		return
 	}
-	if saved, ok := h.d.Store.ReadMonth(home.ID, p.Label); ok && (saved.Settled || bytes.Equal(saved.Response, b)) {
+	// Any existing file wins: unsettled files are updated only by live builds,
+	// never by a possibly older cached response.
+	if _, ok := h.d.Store.ReadMonth(home.ID, p.Label); ok {
 		return
 	}
 	m := storage.Month{Home: home.ID, Month: p.Label, FetchedAt: h.d.Now().UTC(), Settled: h.settledOnDisk(p, h.periodTTL(p, resp)), Response: b}

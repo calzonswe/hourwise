@@ -277,3 +277,26 @@ func TestSettingsWriteFailureIsAWriteErrorNotAPassError(t *testing.T) {
 		t.Fatalf("%+v", st)
 	}
 }
+
+func TestCachedResponseNeverOverwritesExistingFile(t *testing.T) {
+	s, _, _ := collectorSetup(t)
+	s.h.collectPass(context.Background()) // fills cache and disk; December is unsettled
+	m, ok := s.h.d.Store.ReadMonth("h1", "2026-12")
+	if !ok || m.Settled {
+		t.Fatalf("setup: ok=%v settled=%v", ok, m.Settled)
+	}
+	m.FetchedAt = m.FetchedAt.Add(-30 * time.Minute)
+	if err := s.h.d.Store.WriteMonth(m); err != nil {
+		t.Fatal(err)
+	}
+	p, _ := period.Month("2026-12", s.h.d.Now())
+	for i := 0; i < 3; i++ {
+		if _, err := s.h.monthResponse(context.Background(), tibber.Home{ID: "h1"}, p, "period:h1:2026-12"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, _ := s.h.d.Store.ReadMonth("h1", "2026-12")
+	if !got.FetchedAt.Equal(m.FetchedAt) {
+		t.Fatalf("file rewritten from cache: %s -> %s", m.FetchedAt, got.FetchedAt)
+	}
+}
