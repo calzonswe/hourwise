@@ -33,6 +33,9 @@ const errorKey: Record<ApiErrorCode, MessageKey> = {
   tibber_unreachable: 'error.tibber',
   server_unreachable: 'error.server',
   bad_request: 'error.badRequest',
+  wrong_password: 'storage.wrongPassword',
+  storage_unavailable: 'storage.unavailable',
+  storage_write_failed: 'storage.writeError',
   unknown: 'error.server',
 }
 

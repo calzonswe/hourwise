@@ -26,6 +26,12 @@ export const formatMonth = (ym: string, lang: Lang) =>
     monthDate(ym)
   )
 
+/** "Aug 2021" (en) / "aug. 2021" (sv). */
+export const formatMonthShort = (ym: string, lang: Lang) =>
+  new Intl.DateTimeFormat(locale(lang), { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
+    monthDate(ym)
+  )
+
 /** "1–4 Dec" for the first `days` days of month `ym`. */
 export function formatSoFar(ym: string, days: number, lang: Lang): string {
   const month = new Intl.DateTimeFormat(locale(lang), { month: 'short', timeZone: 'UTC' }).format(

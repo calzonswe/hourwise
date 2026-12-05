@@ -49,6 +49,32 @@ export interface ApiPeriod {
   /** eSett values the server smoothed as obvious errors (shown to the user). */
   profileCorrections: ApiCorrection[]
   gaps: string[]
+  /** Where the data came from. Optional so older cached answers still type-check. */
+  source?: ApiSource
+}
+
+export type ApiSource =
+  | { kind: 'live' }
+  | { kind: 'saved-settled' }
+  | {
+      kind: 'saved'
+      savedAt: string
+      reason: 'tibber_unreachable' | 'esett_unreachable' | 'rate_limited'
+    }
+
+/** Mirrors the server's GET /api/storage answer; empty fields are omitted by the server. */
+export interface ApiStorageStatus {
+  available: boolean
+  enabled: boolean
+  passwordRequired: boolean
+  months: number
+  firstMonth?: string
+  lastMonth?: string
+  bytes: number
+  downloading: { done: number; total: number | null } | null
+  lastUpdate: string | null
+  lastError: { at: string; code: string; retryAt: string } | null
+  writeError?: string
 }
 
 export interface ApiCorrection {
@@ -64,6 +90,9 @@ export type ApiErrorCode =
   | 'tibber_unreachable'
   | 'server_unreachable'
   | 'bad_request'
+  | 'wrong_password'
+  | 'storage_unavailable'
+  | 'storage_write_failed'
   | 'unknown'
 
 export class ApiError extends Error {

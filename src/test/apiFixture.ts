@@ -19,6 +19,7 @@ export function octoberApiPeriod(overrides: Partial<ApiPeriod> = {}): ApiPeriod 
     profileAvailable: true,
     profileCorrections: [],
     gaps: ['2026-10-12'],
+    source: { kind: 'live' },
     ...overrides,
   }
 }
