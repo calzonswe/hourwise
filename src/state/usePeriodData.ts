@@ -31,6 +31,26 @@ function recall(key: string): ApiPeriod | undefined {
 const keyOf = (home: string, sel: PeriodSelection) =>
   `${home}|${sel.kind === 'month' ? sel.month : 'last32'}`
 
+/** What the shared memory holds for a period right now (expiry rules applied). */
+export function peekPeriod(home: string, sel: PeriodSelection): ApiPeriod | undefined {
+  return recall(keyOf(home, sel))
+}
+
+/** Memory hit resolves at once; otherwise fetch and store in the shared memory. */
+export async function loadPeriod(
+  home: string,
+  sel: PeriodSelection,
+  fetcher: typeof getPeriod,
+  signal?: AbortSignal
+): Promise<ApiPeriod> {
+  const key = keyOf(home, sel)
+  const hit = recall(key)
+  if (hit) return hit
+  const data = await fetcher(home, sel, signal)
+  memory.set(key, { data, fetchedAt: Date.now() })
+  return data
+}
+
 export function usePeriodData(
   home: string | null,
   sel: PeriodSelection,
