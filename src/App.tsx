@@ -119,16 +119,15 @@ export default function App({ now = defaultNow }: { now?: () => Date }) {
   return (
     <div className="app">
       {/* While the About panel is open, the page behind it cannot take focus. */}
-      <div inert={aboutOpen}>
-        <TopBar
-          homes={homeList}
-          homeId={homeId}
-          view={view}
-          maxMonth={maxMonth}
-          onViewChange={setView}
-          onOpenAbout={openAbout}
-        />
-      </div>
+      <TopBar
+        homes={homeList}
+        homeId={homeId}
+        view={view}
+        maxMonth={maxMonth}
+        onViewChange={setView}
+        onOpenAbout={openAbout}
+        inert={aboutOpen}
+      />
       <main className="app-main" inert={aboutOpen}>
         {content}
       </main>

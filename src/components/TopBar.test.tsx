@@ -118,3 +118,22 @@ test('arrow keys with a modifier are ignored', () => {
   fireEvent.keyDown(window, { key: 'ArrowLeft', altKey: true })
   expect(onChange).not.toHaveBeenCalled()
 })
+
+test('top bar header carries the inert attribute when inert', () => {
+  const props = {
+    homes: [{ id: 'h1', address: 'A', priceArea: 'SE3', gridArea: 'X' }],
+    homeId: 'h1',
+    view: { home: 'h1', period: { kind: 'month' as const, month: '2026-11' } },
+    maxMonth: '2026-12',
+    onViewChange: () => {},
+    onOpenAbout: () => {},
+  }
+  const { container, rerender } = wrap(<TopBar {...props} />)
+  expect(container.querySelector('header')).not.toHaveAttribute('inert')
+  rerender(
+    <LanguageProvider initial="en">
+      <TopBar {...props} inert />
+    </LanguageProvider>
+  )
+  expect(container.querySelector('header')).toHaveAttribute('inert')
+})

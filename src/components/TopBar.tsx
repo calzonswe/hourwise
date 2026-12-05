@@ -16,6 +16,7 @@ export function TopBar(props: {
   maxMonth: string
   onViewChange: (v: ViewState) => void
   onOpenAbout: () => void
+  inert?: boolean
 }) {
   const { t } = useI18n()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -44,7 +45,7 @@ export function TopBar(props: {
   const lastMonth = view.period.kind === 'month' ? view.period.month : shiftMonth(props.maxMonth, -1)
 
   return (
-    <header className="topbar" ref={headerRef}>
+    <header className="topbar" ref={headerRef} inert={props.inert}>
       <div className="topbar-inner">
         <h1 className="topbar-title">{t('app.name')}</h1>
 
