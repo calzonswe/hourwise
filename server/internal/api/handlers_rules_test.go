@@ -170,7 +170,7 @@ func TestLast32KeyIncludesStartDate(t *testing.T) {
 }
 
 func TestCancelledRequestIsNotCachedAsMissingProfile(t *testing.T) {
-	ft, fe, d, _ := completeSetup(t)
+	_, fe, d, _ := completeSetup(t)
 	r := NewRouter(d)
 	ctx, cancel := context.WithCancel(context.Background())
 	fe.onCall = cancel
@@ -186,7 +186,6 @@ func TestCancelledRequestIsNotCachedAsMissingProfile(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"profileAvailable":true`) {
 		t.Fatalf("after cancel: %d %s", rec.Code, rec.Body.String())
 	}
-	_ = ft
 }
 
 func TestUnsupportedEsettStepMeansProfileUnavailable(t *testing.T) {
@@ -332,7 +331,7 @@ func TestProfileCorrectionsAreReported(t *testing.T) {
 	// A normal month reports an empty list, not null.
 	_, _, d2, _ := completeSetup(t)
 	if body := get(t, NewRouter(d2), novPath).Body.String(); !strings.Contains(body, `"profileCorrections":[]`) {
-		t.Fatalf("missing empty list: %s", body[:200])
+		t.Fatalf("missing empty list: %.200s", body)
 	}
 }
 

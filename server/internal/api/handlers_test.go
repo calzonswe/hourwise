@@ -343,7 +343,7 @@ func TestPeriodHasLiveSource(t *testing.T) {
 	_, _, d := setup(t)
 	body := get(t, NewRouter(d), "/api/period?home=h1&month=2026-11").Body.String()
 	if !strings.Contains(body, `"source":{"kind":"live"}`) {
-		t.Fatalf("no live source: %s", body[:200])
+		t.Fatalf("no live source: %.200s", body)
 	}
 }
 

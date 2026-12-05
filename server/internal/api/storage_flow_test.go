@@ -50,7 +50,7 @@ func TestLiveMonthIsSaved(t *testing.T) {
 
 // Step 2: a settled saved month is served without upstream calls.
 func TestSettledMonthServedFromDisk(t *testing.T) {
-	ft, _, d, _ := completeSetup(t)
+	_, _, d, _ := completeSetup(t)
 	d, _ = withStore(t, d, true)
 	get(t, NewRouter(d), novPath) // fills the file
 	ft2, fe2, d2, _ := completeSetup(t)
@@ -61,7 +61,6 @@ func TestSettledMonthServedFromDisk(t *testing.T) {
 	if ft2.dataCalls != before || fe2.calls != 0 || r.Source.Kind != "saved-settled" {
 		t.Fatalf("upstream calls %d/%d, source %+v", ft2.dataCalls-before, fe2.calls, r.Source)
 	}
-	_ = ft
 }
 
 // Step 4: Tibber down and a saved copy exists.
