@@ -93,7 +93,8 @@ func profile(w http.ResponseWriter, r *http.Request) {
 		if wd := l.Weekday(); wd == time.Saturday || wd == time.Sunday {
 			shape *= 0.92
 		}
-		rows = append(rows, map[string]any{"timestamp": t.UTC().Format(time.RFC3339), "quantity": -round(shape, 1)})
+		// Same shape as live eSett: local time without zone, plus UTC.
+		rows = append(rows, map[string]any{"timestamp": t.In(stockholm).Format("2006-01-02T15:04:05"), "timestampUTC": t.UTC().Format(time.RFC3339), "quantity": -round(shape, 1)})
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(rows)
@@ -133,7 +134,8 @@ func rangeOf(q req) (time.Time, int) {
 		log.Printf("bad after cursor %q: %v", after, err)
 		from = time.Now().Add(-30 * 24 * time.Hour)
 	}
-	from = from.Add(time.Millisecond)
+	// Like live Tibber: start at the slot that contains the cursor.
+	from = from.Truncate(time.Hour)
 	n, _ := q.Variables["first"].(float64)
 	return from, int(n)
 }

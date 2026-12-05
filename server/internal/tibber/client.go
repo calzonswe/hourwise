@@ -233,10 +233,12 @@ func checkResolution(r Resolution) error {
 	return nil
 }
 
-// rangeVars builds the paging variables. Tibber's "after" is exclusive, so we
-// step back one millisecond to include the first slot (as the old app did).
+// rangeVars builds the paging variables. Checked against the live API: Tibber
+// starts at the slot that contains the "after" instant, so the cursor is the
+// exact period start. (The old app stepped back one millisecond, which made
+// every period begin one hour early and lose its last hour.)
 func rangeVars(homeID string, from time.Time, count int) map[string]any {
-	after := from.Add(-time.Millisecond).UTC().Format("2006-01-02T15:04:05.000Z")
+	after := from.UTC().Format("2006-01-02T15:04:05.000Z")
 	return map[string]any{
 		"homeId": homeID,
 		"after":  base64.StdEncoding.EncodeToString([]byte(after)),

@@ -18,10 +18,12 @@ func TestProfileRequestAndParse(t *testing.T) {
 		if r.URL.Path != "/EXP18/LoadProfile" {
 			t.Errorf("path = %s", r.URL.Path)
 		}
+		// Live eSett rows: "timestamp" is Swedish local time without a zone,
+		// "timestampUTC" is the same instant in UTC.
 		io.WriteString(w, `[
-			{"timestamp":"2026-11-01T00:00:00.000Z","quantity":-1200.5},
-			{"timestamp":"2026-11-01T01:00:00","quantity":1100},
-			{"timestamp":"2026-11-01T02:00:00Z","quantity":null}]`)
+			{"timestamp":"2026-11-01T01:00:00","timestampUTC":"2026-11-01T00:00:00Z","quantity":-1200.5},
+			{"timestamp":"2026-11-01T02:00:00","timestampUTC":"2026-11-01T01:00:00Z","quantity":1100},
+			{"timestamp":"2026-11-01T03:00:00","timestampUTC":"2026-11-01T02:00:00Z","quantity":null}]`)
 	}))
 	defer s.Close()
 
@@ -109,5 +111,47 @@ func TestStepFromSortedPointsAfterNullFirstRow(t *testing.T) {
 	}
 	if step != 15*time.Minute || len(p) != 3 || p[0].Value != 2 || p[1].Value != 3 || p[2].Value != 4 {
 		t.Fatalf("step=%s p=%+v", step, p)
+	}
+}
+
+// Seen live: reading the zone-less local "timestamp" as UTC shifted the whole
+// profile 1 h (winter) or 2 h (summer) late. timestampUTC is the truth, and it
+// also keeps the repeated 02:00 hour apart on the autumn clock change.
+func TestUsesTimestampUTC(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `[
+			{"timestamp":"2026-10-25T02:00:00","timestampUTC":"2026-10-25T00:00:00Z","quantity":-1},
+			{"timestamp":"2026-10-25T02:00:00","timestampUTC":"2026-10-25T01:00:00Z","quantity":-2},
+			{"timestamp":"2026-12-04T00:00:00","timestampUTC":"2026-12-03T23:00:00Z","quantity":-3}]`)
+	}))
+	defer s.Close()
+	p, _, err := New(s.URL).Profile(context.Background(), "SE3", "VBG", time.Now(), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []time.Time{
+		time.Date(2026, 10, 25, 0, 0, 0, 0, time.UTC),
+		time.Date(2026, 10, 25, 1, 0, 0, 0, time.UTC),
+		time.Date(2026, 12, 3, 23, 0, 0, 0, time.UTC),
+	}
+	if len(p) != 3 {
+		t.Fatalf("p = %+v", p)
+	}
+	for i := range want {
+		if !p[i].Start.Equal(want[i]) {
+			t.Fatalf("row %d start = %v, want %v", i, p[i].Start, want[i])
+		}
+	}
+}
+
+// Without timestampUTC, a zone-less "timestamp" is Swedish local time.
+func TestLocalTimestampFallback(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `[{"timestamp":"2026-12-04T00:00:00","quantity":-3}]`)
+	}))
+	defer s.Close()
+	p, _, err := New(s.URL).Profile(context.Background(), "SE3", "VBG", time.Now(), time.Now())
+	if err != nil || len(p) != 1 || !p[0].Start.Equal(time.Date(2026, 12, 3, 23, 0, 0, 0, time.UTC)) {
+		t.Fatalf("p=%+v err=%v", p, err)
 	}
 }

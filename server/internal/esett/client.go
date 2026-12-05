@@ -14,6 +14,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/calzonswe/off-peak/server/internal/period"
 	"github.com/calzonswe/off-peak/server/internal/series"
 )
 
@@ -65,8 +66,9 @@ func (c *Client) Profile(ctx context.Context, priceArea, gridArea string, from, 
 	}
 
 	var rows []struct {
-		Timestamp string   `json:"timestamp"`
-		Quantity  *float64 `json:"quantity"`
+		Timestamp    string   `json:"timestamp"`
+		TimestampUTC string   `json:"timestampUTC"`
+		Quantity     *float64 `json:"quantity"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(&rows); err != nil {
 		return nil, 0, fmt.Errorf("esett sent invalid JSON: %w", err)
@@ -77,9 +79,15 @@ func (c *Client) Profile(ctx context.Context, priceArea, gridArea string, from, 
 		if r.Quantity == nil {
 			continue
 		}
-		t, err := parseTime(r.Timestamp)
+		// timestampUTC is unambiguous; "timestamp" is Swedish local time
+		// without a zone and repeats 02:00 on the autumn clock change.
+		raw := r.TimestampUTC
+		if raw == "" {
+			raw = r.Timestamp
+		}
+		t, err := parseTime(raw)
 		if err != nil {
-			return nil, 0, fmt.Errorf("esett timestamp %q: %w", r.Timestamp, err)
+			return nil, 0, fmt.Errorf("esett timestamp %q: %w", raw, err)
 		}
 		out = append(out, series.Profile{Start: t, Value: math.Abs(*r.Quantity)})
 	}
@@ -135,5 +143,6 @@ func parseTime(s string) (time.Time, error) {
 	if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
 		return t, nil
 	}
-	return time.ParseInLocation("2006-01-02T15:04:05", s, time.UTC)
+	// No zone given: eSett means Swedish local time.
+	return time.ParseInLocation("2006-01-02T15:04:05", s, period.Stockholm)
 }

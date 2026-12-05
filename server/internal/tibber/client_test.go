@@ -86,8 +86,10 @@ func TestConsumptionUsesVariables(t *testing.T) {
 	if got.Variables["homeId"] != `h1") { evil }` || got.Variables["first"] != float64(720) {
 		t.Fatalf("variables = %v", got.Variables)
 	}
-	// after = base64("2026-10-31T22:59:59.999Z")
-	if got.Variables["after"] != "MjAyNi0xMC0zMVQyMjo1OTo1OS45OTla" {
+	// after = base64("2026-10-31T23:00:00.000Z"). Live Tibber returns the slot
+	// that contains the cursor, so the cursor is the exact start; the old
+	// "minus one millisecond" trick returned the hour before the period.
+	if got.Variables["after"] != "MjAyNi0xMC0zMVQyMzowMDowMC4wMDBa" {
 		t.Fatalf("after = %v", got.Variables["after"])
 	}
 	if !strings.Contains(got.Query, "resolution: HOURLY") {
@@ -239,7 +241,7 @@ func TestLongRangesArePaged(t *testing.T) {
 				reqs = append(reqs, req)
 				afterRaw, _ := base64.StdEncoding.DecodeString(req.Variables["after"].(string))
 				after, _ := time.Parse("2006-01-02T15:04:05.000Z", string(afterRaw))
-				start := after.Add(time.Millisecond)
+				start := after
 				var nodes []string
 				for i := 0; i < int(req.Variables["first"].(float64)); i++ {
 					ts := start.Add(time.Duration(i) * time.Hour).Format(time.RFC3339)
