@@ -84,11 +84,13 @@ Your saved data is in the `off-peak-data` volume. Keep a copy of your `.env` as 
 docker run --rm -v off-peak-data:/data:ro -v "$PWD":/backup alpine tar czf /backup/off-peak-data-$(date +%F).tar.gz -C /data .
 ```
 
-**Restore** (replaces everything in the volume with the backup; replace `YYYY-MM-DD` with the date in the file name):
+The backup file is created owned by root. To own it yourself: `sudo chown $USER off-peak-data-*.tar.gz`.
+
+**Restore** (replaces everything in the volume with the backup; replace `YYYY-MM-DD` with the date in the file name). The command first checks that the backup file exists and can be read; if not, it stops and changes nothing:
 
 ```bash
 docker compose stop
-docker run --rm -v off-peak-data:/data -v "$PWD":/backup alpine sh -c 'rm -rf /data/* && tar xzf /backup/off-peak-data-YYYY-MM-DD.tar.gz -C /data && chown -R 10001 /data'
+docker run --rm -v off-peak-data:/data -v "$PWD":/backup alpine sh -c 'f=/backup/off-peak-data-YYYY-MM-DD.tar.gz; test -f "$f" && tar tzf "$f" >/dev/null && find /data -mindepth 1 -delete && tar xzf "$f" -C /data && chown -R 10001 /data'
 docker compose up -d
 ```
 
@@ -124,7 +126,7 @@ Set `LOG_LEVEL=debug` in `.env` for more detail, then run `docker compose up -d`
 ## Known limitations
 
 - Checked against real Tibber and eSett data and a real invoice (November 2026): "Energy cost" matched the invoice's spot price plus per-kWh surcharges, incl. VAT, within 2 kr. The monthly fee is not part of it. Tibber only provides hourly usage, so on a quarter-hour contract the app can differ from the invoice by a few kronor.
-- Data resolution is **hourly** by default. Whether 15-minute data is supported has not been checked against the live API.
+- Data resolution is **hourly**: Tibber only provides hourly usage. Quarter-hour prices exist, but the hourly price is their average.
 
 ## Security
 
