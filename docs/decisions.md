@@ -70,3 +70,13 @@ The verdict and all other numbers are unchanged (their golden file did not chang
 - The Dockerfile uses `node:24-alpine`, `golang:1.25-alpine` and `alpine:3.22` (tags, not digests).
 - Why: for a home server the small drift in base-image patch releases is accepted, and it keeps rebuilds picking up security fixes. What goes into the app itself is frozen by `yarn.lock` and `go.sum`.
 - Rejected: pinning by digest (reproducible, but needs manual bumps to get security fixes and adds upkeep).
+
+## 2026-12-05 — Closing entry: what is still unverified
+
+The app has been tested against fake Tibber and eSett data only (unit tests, the fake stack in `docker-compose.verify.yml`, and a browser check). Not verified:
+
+- Live Tibber and eSett field and type names (`tools/probe` has not been run; no token yet).
+- Whether the live APIs support 15-minute data. The server defaults to hourly resolution.
+- The real-data verdict compared with an invoice: "Total spot cost" for a real month has not been checked against the Tibber app or an invoice.
+
+Next step when a token exists: run the probe, adjust Tasks 11/13 if names differ, then do the live check (Task 24 Step 2).
