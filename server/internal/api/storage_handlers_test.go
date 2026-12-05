@@ -160,8 +160,9 @@ func TestNonASCIIPassword(t *testing.T) {
 	}
 }
 
-// DNS rebinding: a page from another site that resolves to this server sends
-// its own Origin. Changing requests from a foreign Origin are refused.
+// A request sent by a page from another website carries that site's Origin.
+// Changing requests from a foreign Origin are refused. (This does not stop
+// DNS rebinding, where Origin and Host match; see checkOrigin.)
 func TestForeignOriginIsRefused(t *testing.T) {
 	passwordDelay = 0
 	_, _, d, _ := completeSetup(t)

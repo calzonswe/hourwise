@@ -50,8 +50,10 @@ func (h *handlers) checkPassword(c *gin.Context) bool {
 }
 
 // checkOrigin refuses a changing request whose Origin header names another
-// host than the one the request was sent to. This blocks DNS rebinding (a
-// foreign page that made its own name point at this server). Requests
+// host than the one the request was sent to: a request sent by a page from
+// another website. It does NOT stop DNS rebinding: there the foreign page's
+// name points at this server, so Origin and Host carry the same (foreign)
+// name and match. Only SETTINGS_PASSWORD protects against that. Requests
 // without Origin (curl, scripts) pass. A reverse proxy must forward the
 // original Host header for this to work. On failure it has already written
 // the 403 answer.
