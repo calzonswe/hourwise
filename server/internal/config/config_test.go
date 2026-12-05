@@ -44,3 +44,19 @@ func TestRejectsBadPort(t *testing.T) {
 		t.Fatal("expected an error for PORT=eighty")
 	}
 }
+
+func TestStorageSettings(t *testing.T) {
+	env := map[string]string{"SETTINGS_PASSWORD": "  s3cret  "}
+	c, err := Load(func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.SettingsPassword != "s3cret" || c.DataDir != "/data" {
+		t.Fatalf("got %+v", c)
+	}
+	env = map[string]string{"SETTINGS_PASSWORD": "   ", "DATA_DIR": "/tmp/x"}
+	c, _ = Load(func(k string) string { return env[k] })
+	if c.SettingsPassword != "" || c.DataDir != "/tmp/x" {
+		t.Fatalf("blank password must mean none: %+v", c)
+	}
+}

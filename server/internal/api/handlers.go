@@ -44,7 +44,7 @@ type periodResponse struct {
 	ProfileAvailable bool                 `json:"profileAvailable"`
 	// ProfileCorrections lists eSett values replaced by SmoothSpikes.
 	ProfileCorrections []series.Correction `json:"profileCorrections"`
-	Gaps             []string             `json:"gaps"`
+	Gaps               []string            `json:"gaps"`
 }
 
 func (h *handlers) status(c *gin.Context) {
@@ -197,14 +197,14 @@ func (h *handlers) buildPeriod(ctx context.Context, home tibber.Home, p period.P
 	}
 
 	return periodResponse{
-		Period:           periodInfo{From: p.From, To: p.To, Label: p.Label, Partial: p.Partial, ExpectedDays: len(days)},
-		Resolution:       series.ResolutionName(aligned.Step),
-		Consumption:      nonNil(aligned.Consumption),
-		Prices:           nonNil(aligned.Prices),
-		Profile:          nonNil(aligned.Profile),
-		ProfileAvailable: profileAvailable,
+		Period:             periodInfo{From: p.From, To: p.To, Label: p.Label, Partial: p.Partial, ExpectedDays: len(days)},
+		Resolution:         series.ResolutionName(aligned.Step),
+		Consumption:        nonNil(aligned.Consumption),
+		Prices:             nonNil(aligned.Prices),
+		Profile:            nonNil(aligned.Profile),
+		ProfileAvailable:   profileAvailable,
 		ProfileCorrections: corrections,
-		Gaps:             nonNil(gaps),
+		Gaps:               nonNil(gaps),
 	}, nil
 }
 

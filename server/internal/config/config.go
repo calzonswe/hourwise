@@ -17,11 +17,13 @@ const (
 // Config holds all runtime settings. TibberToken may be empty: the server
 // still starts so the setup screen and health check work.
 type Config struct {
-	TibberToken    string
-	Port           string
-	LogLevel       logrus.Level
-	TibberEndpoint string
-	EsettEndpoint  string
+	TibberToken      string
+	Port             string
+	LogLevel         logrus.Level
+	TibberEndpoint   string
+	EsettEndpoint    string
+	SettingsPassword string
+	DataDir          string
 }
 
 // Load reads the configuration using getenv (normally os.Getenv).
@@ -34,10 +36,12 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 
 	c := Config{
-		TibberToken:    strings.TrimSpace(getenv("TIBBER_TOKEN")),
-		Port:           get("PORT", "8080"),
-		TibberEndpoint: get("TIBBER_ENDPOINT", defaultTibberEndpoint),
-		EsettEndpoint:  get("ESETT_ENDPOINT", defaultEsettEndpoint),
+		TibberToken:      strings.TrimSpace(getenv("TIBBER_TOKEN")),
+		Port:             get("PORT", "8080"),
+		TibberEndpoint:   get("TIBBER_ENDPOINT", defaultTibberEndpoint),
+		EsettEndpoint:    get("ESETT_ENDPOINT", defaultEsettEndpoint),
+		SettingsPassword: strings.TrimSpace(getenv("SETTINGS_PASSWORD")),
+		DataDir:          get("DATA_DIR", "/data"),
 	}
 
 	if p, err := strconv.Atoi(c.Port); err != nil || p < 1 || p > 65535 {
