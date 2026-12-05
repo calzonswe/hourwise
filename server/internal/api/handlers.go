@@ -186,7 +186,10 @@ const (
 )
 
 // periodTTL decides how long a built period may be cached. 0 means "until
-// restart", which is only safe for a settled, complete month.
+// restart", which is only safe for a settled, complete month. A profile slot
+// of 0 means eSett (or a late grid operator) has not published that hour yet,
+// so such a month is not complete; the 30-day rule in settledOnDisk still
+// finalises it later.
 func (h *handlers) periodTTL(p period.Period, resp periodResponse) time.Duration {
 	slots := p.Hours() * int(time.Hour/stepOf(resp.Resolution))
 	complete := !p.Partial &&
@@ -194,11 +197,22 @@ func (h *handlers) periodTTL(p period.Period, resp periodResponse) time.Duration
 		len(resp.Gaps) == 0 &&
 		resp.ProfileAvailable &&
 		len(resp.Profile) == len(resp.Consumption) &&
-		len(resp.Profile) == slots
+		len(resp.Profile) == slots &&
+		!hasZeroProfile(resp.Profile)
 	if complete {
 		return 0
 	}
 	return time.Hour
+}
+
+// hasZeroProfile reports whether any profile slot is 0 (not yet published).
+func hasZeroProfile(pr []series.Profile) bool {
+	for _, x := range pr {
+		if x.Value == 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func stepOf(resolution string) time.Duration {

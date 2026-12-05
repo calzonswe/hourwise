@@ -335,3 +335,37 @@ func TestProfileCorrectionsAreReported(t *testing.T) {
 		t.Fatalf("missing empty list: %s", body[:200])
 	}
 }
+
+// A month whose eSett profile still has zero (not yet published) slots is not
+// settled: it is refreshed hourly and saved unsettled. The 30-day rule still
+// finalises it later.
+func TestZeroProfileSlotsKeepMonthUnsettled(t *testing.T) {
+	ft, fe, d, clk := completeSetup(t)
+	fe.generate, fe.profile = false, nil
+	start := time.Date(2026, 11, 1, 0, 0, 0, 0, period.Stockholm)
+	for i := 0; i < 720; i++ {
+		ts := start.Add(time.Duration(i) * time.Hour)
+		v := 100.0
+		if ts.Day() == 20 {
+			v = 0 // not yet published by the grid operator
+		}
+		fe.profile = append(fe.profile, series.Profile{Start: ts, Value: v})
+	}
+	d, st := withStore(t, d, true)
+	r := NewRouter(d)
+	get(t, r, novPath)
+	if m, ok := st.ReadMonth("h1", "2026-11"); !ok || m.Settled {
+		t.Fatalf("month with zero profile slots saved settled=%v ok=%v", m.Settled, ok)
+	}
+	before := ft.dataCalls
+	clk.t = clk.t.Add(61 * time.Minute)
+	get(t, r, novPath)
+	if ft.dataCalls == before {
+		t.Fatal("month with zero profile slots was kept until restart")
+	}
+	clk.t = time.Date(2027, 1, 2, 12, 0, 0, 0, period.Stockholm) // ≥ 30 days after the month
+	get(t, r, novPath)
+	if m, ok := st.ReadMonth("h1", "2026-11"); !ok || !m.Settled {
+		t.Fatalf("month with zero slots not final after 30 days: settled=%v ok=%v", m.Settled, ok)
+	}
+}
