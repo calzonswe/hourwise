@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
+import { shiftDay, shiftWeek } from '../calc/calendar'
+import { formatDayLong } from '../i18n/format'
 import type { ApiHome } from '../api/types'
 import { shiftMonth, yearOfMonth, type ViewState } from '../state/viewState'
 import { HomePicker } from './HomePicker'
@@ -8,6 +10,8 @@ import { LanguageSwitch } from './LanguageSwitch'
 import { MonthNav } from './MonthNav'
 import { YearNav } from './YearNav'
 import { PeriodMenu } from './PeriodMenu'
+import { StepNav } from './StepNav'
+import { weekHeader } from './periodLabels'
 import './TopBar.css'
 
 export function TopBar(props: {
@@ -16,13 +20,15 @@ export function TopBar(props: {
   view: ViewState
   maxMonth: string
   maxYear: string
+  maxDay: string
+  maxWeek: string
   yearEmpty: boolean
   onViewChange: (v: ViewState) => void
   onOpenAbout: () => void
   onOpenSettings: () => void
   inert?: boolean
 }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const [menuOpen, setMenuOpen] = useState(false)
   const { view, onViewChange } = props
   const controlsId = useId()
@@ -73,6 +79,24 @@ export function TopBar(props: {
               prevDisabled={props.yearEmpty}
               onChange={(year) => onViewChange({ ...view, period: { kind: 'year', year } })}
             />
+          ) : view.period.kind === 'day' ? (
+            <StepNav
+              label={formatDayLong(view.period.day, lang)}
+              prevLabel={t('nav.previousDay')}
+              nextLabel={t('nav.nextDay')}
+              atMax={view.period.day >= props.maxDay}
+              onPrev={() => view.period.kind === 'day' && onViewChange({ ...view, period: { kind: 'day', day: shiftDay(view.period.day, -1) } })}
+              onNext={() => view.period.kind === 'day' && onViewChange({ ...view, period: { kind: 'day', day: shiftDay(view.period.day, 1) } })}
+            />
+          ) : view.period.kind === 'week' ? (
+            <StepNav
+              label={weekHeader(view.period.week, props.maxDay, t, lang)}
+              prevLabel={t('nav.previousWeek')}
+              nextLabel={t('nav.nextWeek')}
+              atMax={view.period.week >= props.maxWeek}
+              onPrev={() => view.period.kind === 'week' && onViewChange({ ...view, period: { kind: 'week', week: shiftWeek(view.period.week, -1) } })}
+              onNext={() => view.period.kind === 'week' && onViewChange({ ...view, period: { kind: 'week', week: shiftWeek(view.period.week, 1) } })}
+            />
           ) : (
             <span className="month-nav-label">{t('period.last32')}</span>
           )}
@@ -96,7 +120,7 @@ export function TopBar(props: {
                 onViewChange({ ...view, home })
               }} />
           )}
-          <PeriodMenu period={view.period} lastMonth={lastMonth} lastYear={lastYear} onChange={(period) => {
+          <PeriodMenu period={view.period} lastDay={props.maxDay} lastWeek={props.maxWeek} lastMonth={lastMonth} lastYear={lastYear} onChange={(period) => {
               setMenuOpen(false)
               onViewChange({ ...view, period })
             }} />

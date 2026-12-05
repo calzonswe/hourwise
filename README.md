@@ -65,13 +65,38 @@ Hourwise started as a fork of [Off-peak](https://github.com/dhogborg/off-peak) b
 
 **Changed `.env`?** `docker compose restart` keeps the old values. Run `docker compose up -d` instead; it recreates the container with the new `.env`. (`make restart` does this for you.)
 
+## Day view
+
+Shows a single day hour by hour, with Tibber's **15-minute prices**.
+
+![Hourwise day view: "You saved 5.4 kr" next to an hour-by-hour chart with a stepped 15-minute price line](docs/screenshots/day.png)
+
+- **Open it:** press **Day** (**Dag** in Swedish). It opens yesterday, the newest day Tibber has your usage for. The arrows step one day; you cannot step past yesterday.
+- **The chart:** grey bars are your usage per hour. The stepped blue line is your price, which can change every 15 minutes (before October 2025 Tibber only had hourly prices, so older days look like plain hourly steps). The dotted line is a "typical home" that used the same total that day, spread like the average household in your area.
+- **Usage is still hourly.** Tibber only offers your usage per hour, not per 15 minutes, so all kWh, cost and savings figures are hourly. That is also how hourly metering is billed.
+- **How the savings are worked out:** your kWh that day × that month's contract price (the same monthly-average price the month view uses), against what you paid by the hour. The days of a month therefore add up exactly to the month figure.
+- **This month's price is "so far":** the label says *Monthly contract price (December, so far)*. It can still move until the month ends, so a recent day's figure can change a little (or, on an unusually cheap or expensive day, more than a little) as eSett publishes the rest of the month.
+- **First days of a month:** until eSett has published any area data for the month (usually about 2 days), the day shows your own numbers with *The comparison appears when eSett publishes the area data*.
+- **If 15-minute prices cannot be fetched** (Tibber down), the chart shows hourly prices with a short note. Everything else still works. 15-minute prices are only kept in memory, never saved to disk.
+- Amounts under 10 kr are shown with one decimal (for example *3.2 kr*), so small days do not round to 0.
+
+## Week view
+
+Shows a Monday–Sunday week (Swedish week numbers), laid out like the month view.
+
+![Hourwise week view: "You saved 21 kr" with day-by-day and hour-of-day charts for week 48](docs/screenshots/week.png)
+
+- **Open it:** press **Week** (**Vecka**). It opens the current week, shown as *Week 49 so far (30 Nov – 4 Dec)*. The arrows step one week. On a Monday the current week has no finished day yet, so step back one week to see last week.
+- A week that spans two months uses each month's own contract price for its days, for example *Monthly contract price (November, December, so far)*.
+- If only one of the two months has a contract price yet, the figure covers the days of that month and the sidebar says *Based on n of 7 days*.
+
 ## Year view
 
 Shows a whole calendar year: how much electricity you used, what it cost, and whether hourly metering paid off compared with a monthly-average contract.
 
 ![Hourwise year view: "In 2026 you saved 483 kr" with a month-by-month chart of usage and savings](docs/screenshots/year.png)
 
-- **Open it:** press **Year** (**År** in Swedish) next to *Month* and *Last 32 days*.
+- **Open it:** press **Year** (**År** in Swedish) in the row *Day · Week · Month · Year · Last 32 days*.
 - **Change year:** the arrows step one year at a time. The current year shows "so far"; you cannot step into the future, and stepping back stops at the first year without data.
 - **Open a month:** tap a month in the month-by-month chart (or focus it and press Enter) to see that month in month view.
 - **Partial years:** only months with a comparison (that is, with eSett's area profile) are added up. The sidebar then says, for example, *Based on 2 of 12 months*. Months that could not be loaded are named, with *Try again*.
@@ -163,7 +188,7 @@ Set `LOG_LEVEL=debug` in `.env` for more detail, then run `docker compose up -d`
 ## Known limitations
 
 - Checked against real Tibber and eSett data and a real invoice (November 2026): "Energy cost" matched the invoice's spot price plus per-kWh surcharges, incl. VAT, within 2 kr. The monthly fee is not part of it. Tibber only provides hourly usage, so on a quarter-hour contract the app can differ from the invoice by a few kronor.
-- Data resolution is **hourly**: Tibber only provides hourly usage. Quarter-hour prices exist, but the hourly price is their average.
+- Data resolution is **hourly**: Tibber only provides hourly usage (checked December 2026: the API refuses 15-minute usage). Quarter-hour prices exist and are shown in the Day view, but every calculation uses the hourly price, which is their average.
 
 ## Security
 

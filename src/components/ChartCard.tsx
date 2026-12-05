@@ -4,7 +4,7 @@ import { Disclosure } from './Disclosure'
 import './ChartCard.css'
 
 /** A titled chart with an explanation. With `note`, the note replaces the chart and the explanation. */
-export function ChartCard(props: { title: string; explain: string; note?: string; children: ReactNode }) {
+export function ChartCard(props: { title: string; explain: string; note?: string; footnote?: string; children: ReactNode }) {
   const { t } = useI18n()
   return (
     <section className="card chart-card">
@@ -14,6 +14,7 @@ export function ChartCard(props: { title: string; explain: string; note?: string
       ) : (
         <>
           <div className="chart-card-canvas">{props.children}</div>
+          {props.footnote && <p className="chart-footnote">{props.footnote}</p>}
           <Disclosure label={t('explain.toggle')}>
             <p>{props.explain}</p>
           </Disclosure>

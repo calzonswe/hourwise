@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { currentWeek, isValidDay, isValidWeek, yesterdayKey } from '../calc/calendar'
 
-export type PeriodSelection = { kind: 'month'; month: string } | { kind: 'year'; year: string } | { kind: 'last32' }
+export type PeriodSelection =
+  | { kind: 'day'; day: string }
+  | { kind: 'week'; week: string }
+  | { kind: 'month'; month: string }
+  | { kind: 'year'; year: string }
+  | { kind: 'last32' }
 
 export interface ViewState {
   home: string | null
@@ -44,6 +50,10 @@ export function parseView(search: string, now: Date): ViewState {
   const q = new URLSearchParams(search)
   const home = q.get('home') || null
   if (q.get('range') === 'last32') return { home, period: { kind: 'last32' } }
+  const day = q.get('day')
+  if (day && isValidDay(day) && day <= yesterdayKey(now)) return { home, period: { kind: 'day', day } }
+  const week = q.get('week')
+  if (week && isValidWeek(week) && week <= currentWeek(now)) return { home, period: { kind: 'week', week } }
   const year = q.get('year')
   if (year && YEAR.test(year) && year <= stockholmYear(now)) {
     return { home, period: { kind: 'year', year } }
@@ -60,6 +70,8 @@ export function serializeView(v: ViewState): string {
   if (v.home) q.set('home', v.home)
   if (v.period.kind === 'month') q.set('month', v.period.month)
   else if (v.period.kind === 'year') q.set('year', v.period.year)
+  else if (v.period.kind === 'day') q.set('day', v.period.day)
+  else if (v.period.kind === 'week') q.set('week', v.period.week)
   else q.set('range', 'last32')
   return `?${q.toString()}`
 }

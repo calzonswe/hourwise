@@ -36,8 +36,11 @@ function recall(key: string): ApiPeriod | undefined {
   return e.data
 }
 
-const keyOf = (home: string, sel: PeriodSelection) =>
-  `${home}|${sel.kind === 'month' ? sel.month : 'last32'}`
+function keyOf(home: string, sel: PeriodSelection): string {
+  if (sel.kind === 'month') return `${home}|${sel.month}`
+  if (sel.kind === 'last32') return `${home}|last32`
+  throw new Error(`${sel.kind} is not loaded as one period`)
+}
 
 /** What the shared memory holds for a period right now (expiry rules applied). */
 export function peekPeriod(home: string, sel: PeriodSelection): ApiPeriod | undefined {
@@ -64,8 +67,8 @@ export function usePeriodData(
   sel: PeriodSelection,
   fetcher: typeof getPeriod = getPeriod
 ): PeriodState & { retry: () => void } {
-  // A year is loaded month by month elsewhere; this hook stays idle for it.
-  const key = home && sel.kind !== 'year' ? keyOf(home, sel) : null
+  // Year, week and day are built from months elsewhere; this hook stays idle for them.
+  const key = home && (sel.kind === 'month' || sel.kind === 'last32') ? keyOf(home, sel) : null
   const [state, setState] = useState<PeriodState & { key: string | null }>({ key, status: 'idle' })
   const [attempt, setAttempt] = useState(0)
   const fetcherRef = useRef(fetcher)

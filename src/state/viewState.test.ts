@@ -56,3 +56,15 @@ test('switching between month and year', () => {
   expect(monthForYear('2026', now)).toBe('2026-12')
   expect(yearOfMonth('2024-07')).toBe('2024')
 })
+
+test('day and week addresses', () => {
+  const now = new Date('2026-12-05T10:00:00Z')
+  expect(parseView('?day=2026-12-04', now).period).toEqual({ kind: 'day', day: '2026-12-04' })
+  expect(parseView('?day=2026-12-05', now).period.kind).toBe('month') // today: no usage yet
+  expect(parseView('?day=2026-02-30', now).period.kind).toBe('month')
+  expect(parseView('?week=2026-W49', now).period).toEqual({ kind: 'week', week: '2026-W49' })
+  expect(parseView('?week=2026-W50', now).period.kind).toBe('month') // future week
+  expect(parseView('?week=2027-W53', now).period.kind).toBe('month') // no such week
+  expect(serializeView({ home: 'h1', period: { kind: 'day', day: '2026-12-04' } })).toBe('?home=h1&day=2026-12-04')
+  expect(serializeView({ home: null, period: { kind: 'week', week: '2026-W49' } })).toBe('?week=2026-W49')
+})

@@ -67,6 +67,7 @@ func newRouter(h *handlers) http.Handler {
 	r.GET("/api/status", h.status)
 	r.GET("/api/homes", h.homes)
 	r.GET("/api/period", h.period)
+	r.GET("/api/prices", h.dayPrices)
 	r.GET("/api/storage", h.getStorage)
 	r.PUT("/api/storage", h.putStorage)
 	r.DELETE("/api/storage/data", h.deleteStorageData)

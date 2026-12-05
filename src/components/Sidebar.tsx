@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { useI18n } from '../i18n'
-import { formatDateTime, formatKr, formatKwh, formatNumber, formatPrice } from '../i18n/format'
+import { formatDateTime, formatKr, formatKrSmall, formatKwh, formatNumber, formatPrice } from '../i18n/format'
 import type { ApiCorrection } from '../api/types'
 import type { Summary } from '../calc/summary'
 import { Icon } from './Icon'
@@ -23,6 +23,7 @@ export function Sidebar({
   coverage,
   areaPriceLabel,
   failed,
+  range = false,
 }: {
   summary: Pick<Summary, 'verdict' | 'daysCovered' | 'expectedDays'>
   caption?: string
@@ -38,18 +39,20 @@ export function Sidebar({
   areaPriceLabel?: string
   /** Months that could not be loaded, with a retry. */
   failed?: { text: string; onRetry: () => void }
+  /** Day or week: small amounts keep a decimal; unavailable explains the eSett delay. */
+  range?: boolean
 }) {
   const { t, lang } = useI18n()
   const headingId = useId()
   const v = summary.verdict
-  const text = verdictText(v, t, lang, year, firstProfileMonth)
+  const text = verdictText(v, t, lang, year, firstProfileMonth, range)
   if (!text) return null
 
   const metrics: [string, string][] = [
     [t('metrics.used'), formatKwh(v.consumption, lang)],
     [t('metrics.yourPrice'), v.avgPrice != null ? formatPrice(v.avgPrice, lang) : '–'],
     [areaPriceLabel ?? t('metrics.areaPrice'), v.areaAvgPrice != null ? formatPrice(v.areaAvgPrice, lang) : '–'],
-    [t('metrics.totalCost'), formatKr(v.totalCost, lang)],
+    [t('metrics.totalCost'), range ? formatKrSmall(v.totalCost, lang) : formatKr(v.totalCost, lang)],
   ]
 
   return (
