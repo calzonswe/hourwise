@@ -31,6 +31,9 @@ type handlers struct {
 	sleep func(ctx context.Context, d time.Duration) error
 	// onEnable runs after storage is switched on; the Server sets it to Wake.
 	onEnable func()
+
+	homesMu   sync.Mutex // guards lastHomes
+	lastHomes []tibber.Home // last list Tibber returned; outlives the 5-min cache
 }
 
 type statusResponse struct {
@@ -75,7 +78,8 @@ const noCache = -1 * time.Second
 func (h *handlers) status(c *gin.Context) {
 	resp := statusResponse{TokenConfigured: h.d.TokenConfigured, Version: h.d.Version}
 	if h.d.TokenConfigured {
-		_, err := h.loadHomes(c.Request.Context())
+		// Ask Tibber itself: a saved home list must not claim the token is valid.
+		_, err := h.liveHomes(c.Request.Context())
 		switch {
 		case err == nil:
 			resp.TokenValid = boolPtr(true)
@@ -335,7 +339,9 @@ func (f *flight) acquire(key string) (<-chan struct{}, func()) {
 	}
 }
 
-func (h *handlers) loadHomes(ctx context.Context) ([]tibber.Home, error) {
+// liveHomes returns the home list from Tibber (cached for 5 minutes) and
+// remembers it as the last good list.
+func (h *handlers) liveHomes(ctx context.Context) ([]tibber.Home, error) {
 	b, err := h.fetchOnce(ctx, "homes", func() ([]byte, time.Duration, error) {
 		homes, err := h.d.Tibber.Homes(ctx)
 		if err != nil {
@@ -351,7 +357,51 @@ func (h *handlers) loadHomes(ctx context.Context) ([]tibber.Home, error) {
 	if err := json.Unmarshal(b, &homes); err != nil {
 		return nil, err
 	}
+	h.homesMu.Lock()
+	h.lastHomes = homes
+	h.homesMu.Unlock()
 	return homes, nil
+}
+
+// loadHomes is liveHomes with a fallback for outages: when Tibber cannot be
+// reached (or rate limits) and storage is on, it uses the last good list, or
+// after a restart the homes that have saved months. Token problems and
+// cancelled requests never fall back, so the setup screen still shows.
+func (h *handlers) loadHomes(ctx context.Context) ([]tibber.Home, error) {
+	homes, err := h.liveHomes(ctx)
+	if err == nil || !h.storageOn() || !fallbackAllowed(err) {
+		return homes, err
+	}
+	h.homesMu.Lock()
+	last := h.lastHomes
+	h.homesMu.Unlock()
+	if last != nil {
+		h.d.Log.Warnf("tibber home list unavailable (%v); using the last known list", err)
+		return last, nil
+	}
+	ids, serr := h.d.Store.HomeIDs()
+	if serr != nil {
+		h.d.Log.Errorf("cannot list saved homes: %v", serr)
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return nil, err
+	}
+	saved := make([]tibber.Home, 0, len(ids))
+	for _, id := range ids {
+		saved = append(saved, tibber.Home{ID: id})
+	}
+	h.d.Log.Warnf("tibber home list unavailable (%v); using the %d home(s) with saved data", err, len(saved))
+	return saved, nil
+}
+
+// fallbackAllowed is true for outages (network, upstream, rate limit) but
+// never for token problems or a cancelled request.
+func fallbackAllowed(err error) bool {
+	if errors.Is(err, context.Canceled) || errors.Is(err, tibber.ErrUnauthorized) || errors.Is(err, tibber.ErrNoToken) {
+		return false
+	}
+	return errors.Is(err, tibber.ErrRateLimited) || errors.As(err, new(upstreamError))
 }
 
 // fail maps an upstream error to an error code. Raw error text goes to the
@@ -508,7 +558,7 @@ func (h *handlers) savedFallback(home tibber.Home, p period.Period, err error) (
 	if !h.storageOn() {
 		return nil, false
 	}
-	if errors.Is(err, context.Canceled) || errors.Is(err, tibber.ErrUnauthorized) || errors.Is(err, tibber.ErrNoToken) {
+	if !fallbackAllowed(err) {
 		return nil, false
 	}
 	var reason string

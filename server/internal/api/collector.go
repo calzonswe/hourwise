@@ -199,7 +199,8 @@ func (h *handlers) collectPass(ctx context.Context) error {
 }
 
 func (h *handlers) runPass(ctx context.Context, fetched, skipped *int) error {
-	homes, err := h.loadHomes(ctx)
+	// Only Tibber's own list: there is nothing to download while it is down.
+	homes, err := h.liveHomes(ctx)
 	if err != nil {
 		return err
 	}

@@ -214,3 +214,27 @@ func TestSavedMonthsOldestFirst(t *testing.T) {
 		t.Fatalf("got %+v %v", ms, err)
 	}
 }
+
+// HomeIDs lists saved home folders that hold at least one month, valid IDs only.
+func TestHomeIDs(t *testing.T) {
+	s, dir, _ := open(t)
+	for _, m := range []Month{month("h-2", "2026-10"), month("h-1", "2026-11")} {
+		if err := s.WriteMonth(m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, d := range []string{"empty-home", "bad.id"} {
+		if err := os.MkdirAll(filepath.Join(dir, "homes", d), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	os.WriteFile(filepath.Join(dir, "homes", "bad.id", "2026-11.json"), []byte(`{}`), 0o600)
+	os.WriteFile(filepath.Join(dir, "homes", "stray-file"), []byte(`x`), 0o600)
+	ids, err := s.HomeIDs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(ids, ",") != "h-1,h-2" {
+		t.Fatalf("ids = %v", ids)
+	}
+}

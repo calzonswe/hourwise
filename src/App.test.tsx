@@ -76,6 +76,24 @@ test('shows an error with retry when Tibber is unreachable', async () => {
   expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
 })
 
+test('Tibber down with saved data: token not verifiable (null) still shows the saved month', async () => {
+  mockApi({
+    '/api/status': [200, { tokenConfigured: true, tokenValid: null, version: 'v' }],
+    // The server falls back to the homes it has saved data for (no address).
+    '/api/homes': [200, [{ id: 'h1', address: '', priceArea: '', gridArea: '' }]],
+    '/api/period': [
+      200,
+      {
+        ...octoberApiPeriod(),
+        source: { kind: 'saved', savedAt: '2026-11-14T06:12:00Z', reason: 'tibber_unreachable' },
+      },
+    ],
+  })
+  renderApp()
+  expect(await screen.findByRole('heading', { name: /You saved|cost you/ })).toBeInTheDocument()
+  expect(screen.getByText(/Saved data from .* Tibber couldn't be reached\./)).toBeInTheDocument()
+})
+
 test('period error: Try again refetches and shows the verdict', async () => {
   let periodCalls = 0
   vi.stubGlobal(

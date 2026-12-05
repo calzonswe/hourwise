@@ -259,6 +259,32 @@ func (s *Store) Stats() (Stats, error) {
 	return st, nil
 }
 
+// HomeIDs lists the homes that have at least one saved month, sorted. Folder
+// names that are not valid home IDs are ignored. It is used to show saved
+// data when Tibber cannot be asked for the home list (e.g. a restart during
+// an outage).
+func (s *Store) HomeIDs() ([]string, error) {
+	entries, err := os.ReadDir(filepath.Join(s.dir, "homes"))
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, e := range entries {
+		if !e.IsDir() || !ValidHomeID(e.Name()) {
+			continue
+		}
+		files, err := filepath.Glob(filepath.Join(s.dir, "homes", e.Name(), "*.json"))
+		if err != nil {
+			return nil, err
+		}
+		if len(files) > 0 {
+			ids = append(ids, e.Name())
+		}
+	}
+	sort.Strings(ids)
+	return ids, nil
+}
+
 func (s *Store) SavedMonths(home string) ([]Month, error) {
 	if !ValidHomeID(home) {
 		return nil, ErrBadHome
