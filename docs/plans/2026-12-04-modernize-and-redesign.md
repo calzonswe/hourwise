@@ -14,10 +14,9 @@
 
 _Update this block at the end of every session._
 
-- **Current task:** Live token check done (Task 1 Steps 9–10 and Task 24 Step 2), on branch `fix/live-tibber-api`. Open: how to treat bad eSett values; the user compares "Total spot cost" with the invoice.
+- **Current task:** Live token check done (Task 1 Steps 9–10 and Task 24 Step 2), on branch `fix/live-tibber-api`. eSett spike smoothing with a visible note added (user decision). Open: the user compares "Total spot cost" with the invoice.
 - **Last checkpoint:** Live check: three server fixes (deprecated fields, 744-item paging, hour alignment), verified against live data. See decisions.md 2026-12-05 "R1 done".
 - **Open issues:**
-  - eSett outlier on 2026-11-30 00:00 (VBG) skews the verdict; awaiting the user's decision on filtering.
   - Invoice comparison for November 2026 (app: "Total spot cost" 2,876 kr) not yet confirmed by the user.
   - Neither `master` nor `fix/live-tibber-api` is pushed to GitHub; push after the user is satisfied.
 

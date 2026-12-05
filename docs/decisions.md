@@ -98,4 +98,12 @@ Probe run with the real token, plus the schema reference at developer.tibber.com
 - **eSett time:** `timestamp` is Swedish local time without a zone; it was read as UTC, so the profile was 1–2 h late. Now `timestampUTC` is used (fallback: local Stockholm time).
 - **Checked live after the fixes:** July, October, November and last 32 days have the same number of hours for usage, price and profile, the same start times, and cost ÷ kWh equals the price in every hour.
 - **eSett zero days:** the latest day arrives as all-zero rows until eSett has the data; the app already treats zero as "not published".
-- **Found, not yet decided:** eSett's profile for grid area VBG has one wrong quarter-hour on 2026-11-30 00:00 (−800.9 where neighbours are about −5.5). It moves the November verdict from "saved 83 kr" to "saved 30 kr" and makes the hour chart say households peak at midnight.
+- **eSett outlier found:** grid area VBG has one wrong quarter-hour on 2026-11-30 00:00 (−800.9 where neighbours are about −5.5). It moved the November verdict from "saved 83 kr" to "saved 30 kr" and made the hour chart say households peak at midnight. Decision below.
+- **Months before the account's history:** Tibber returns its earliest data instead (August 2021 for a January 2021 request). The server now drops anything outside the requested period.
+- **How far back:** Tibber usage and prices go back to the start of the account (here 2021-08-10). eSett profiles start in November 2023; earlier months show usage and prices without a verdict.
+
+## 2026-12-05 — Smooth obvious eSett errors, and say so
+
+- **Chosen (user decision):** a profile value above 5 times the median of its own day is treated as a publishing error and replaced by the average of its nearest normal neighbours. Every replacement is logged and sent to the browser, and the sidebar names the time and both values ("Corrected: …"), in English and Swedish. Transparency is a requirement for this app.
+- **Why 5×:** real household load varies about 1.5× within a day; the error seen was about 150×. Checked on all 38 months of live VBG data (Nov 2023 – Dec 2026): exactly one correction, the known error.
+- **Rejected:** keeping the data as published (one bad value distorted the verdict by 50 kr); smoothing silently (hides a change to the user's numbers).
