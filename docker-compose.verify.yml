@@ -1,7 +1,7 @@
 # Verification only: the app wired to fake Tibber/eSett data. Not for real use.
 # Own project name, so "down" on this file never removes the real app's
 # container (both files live in the same folder).
-name: off-peak-verify
+name: hourwise-verify
 
 services:
   fakeapis:
@@ -15,7 +15,7 @@ services:
       GOFLAGS: -buildvcs=false
     command: ['go', 'run', './cmd/fakeapis']
 
-  offpeak:
+  hourwise:
     build: .
     environment:
       TIBBER_TOKEN: fake-token-for-verification
@@ -25,10 +25,10 @@ services:
     ports:
       - '3001:8080'
     volumes:
-      - off-peak-verify-data:/data
+      - hourwise-verify-data:/data
     depends_on:
       - fakeapis
 
 volumes:
-  off-peak-verify-data:
-    name: off-peak-verify-data
+  hourwise-verify-data:
+    name: hourwise-verify-data

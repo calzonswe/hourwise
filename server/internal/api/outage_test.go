@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/calzonswe/off-peak/server/internal/tibber"
+	"github.com/calzonswe/hourwise/server/internal/tibber"
 )
 
 // Tibber (homes and data) goes down after the 5-minute homes cache expired:

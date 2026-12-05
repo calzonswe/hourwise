@@ -183,7 +183,7 @@ func TestForeignOriginIsRefused(t *testing.T) {
 	d, st := withStore(t, d, false)
 	r := NewRouter(d)
 	do := func(method, path, origin string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(method, "http://offpeak.lan:3000"+path, strings.NewReader(`{"enabled":true}`))
+		req := httptest.NewRequest(method, "http://hourwise.lan:3000"+path, strings.NewReader(`{"enabled":true}`))
 		req.Header.Set("Content-Type", "application/json")
 		if origin != "" {
 			req.Header.Set("Origin", origin)
@@ -204,7 +204,7 @@ func TestForeignOriginIsRefused(t *testing.T) {
 		t.Fatal("foreign origin changed settings")
 	}
 	// Same origin (any letter case) and no Origin at all (curl) are fine.
-	for _, o := range []string{"http://offpeak.lan:3000", "http://OffPeak.lan:3000", ""} {
+	for _, o := range []string{"http://hourwise.lan:3000", "http://HourWise.lan:3000", ""} {
 		if rec := do("PUT", "/api/storage", o); rec.Code != 200 {
 			t.Fatalf("%q: %d %s", o, rec.Code, rec.Body.String())
 		}

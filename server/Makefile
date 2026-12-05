@@ -12,6 +12,6 @@ vet:
 tidy:
 	$(DOCKER_GO) go mod tidy
 build:
-	$(DOCKER_GO) go build -o bin/offpeak .
+	$(DOCKER_GO) go build -o bin/hourwise .
 fmt:
 	$(DOCKER_GO) gofmt -l main.go internal cmd

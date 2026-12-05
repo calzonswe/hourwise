@@ -3,7 +3,7 @@ package api
 import (
 	"net/http"
 
-	"github.com/calzonswe/off-peak/server/internal/storage"
+	"github.com/calzonswe/hourwise/server/internal/storage"
 )
 
 // Server owns the handlers, so the HTTP router and the background collector

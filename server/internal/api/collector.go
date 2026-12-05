@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/calzonswe/off-peak/server/internal/period"
-	"github.com/calzonswe/off-peak/server/internal/storage"
-	"github.com/calzonswe/off-peak/server/internal/tibber"
+	"github.com/calzonswe/hourwise/server/internal/period"
+	"github.com/calzonswe/hourwise/server/internal/storage"
+	"github.com/calzonswe/hourwise/server/internal/tibber"
 )
 
 const (

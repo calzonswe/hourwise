@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/calzonswe/off-peak/server/internal/series"
+	"github.com/calzonswe/hourwise/server/internal/series"
 	"github.com/sirupsen/logrus"
 )
 

@@ -1,18 +1,21 @@
+# Fixed project name, so it does not depend on the folder name.
+name: hourwise
+
 services:
-  offpeak:
+  hourwise:
     build:
       context: .
       args:
         VERSION: ${VERSION:-dev}
-    image: off-peak:local
-    container_name: off-peak
+    image: hourwise:local
+    container_name: hourwise
     restart: unless-stopped
     stop_grace_period: 15s
     env_file: .env
     ports:
       - '${HOST_PORT:-3000}:8080'
     volumes:
-      - off-peak-data:/data
+      - hourwise-data:/data
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/healthz']
       interval: 30s
@@ -26,5 +29,5 @@ services:
         max-file: '3'
 
 volumes:
-  off-peak-data:
-    name: off-peak-data
+  hourwise-data:
+    name: hourwise-data

@@ -15,16 +15,16 @@ COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server/ ./
 ARG VERSION=dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/offpeak .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/hourwise .
 
 # --- 3. Small runtime image ---
 FROM alpine:3.22
 RUN apk add --no-cache ca-certificates \
- && adduser -D -H -u 10001 offpeak \
- && mkdir -p /data && chown offpeak /data
-COPY --from=server /out/offpeak /usr/local/bin/offpeak
+ && adduser -D -H -u 10001 hourwise \
+ && mkdir -p /data && chown hourwise /data
+COPY --from=server /out/hourwise /usr/local/bin/hourwise
 COPY --from=web /app/build /srv/www
-USER offpeak
+USER hourwise
 ENV PORT=8080
 EXPOSE 8080
-ENTRYPOINT ["/usr/local/bin/offpeak", "-static", "/srv/www"]
+ENTRYPOINT ["/usr/local/bin/hourwise", "-static", "/srv/www"]
