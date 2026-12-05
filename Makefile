@@ -15,5 +15,7 @@ down:
 logs:
 	docker compose logs -f --tail=200
 
+# "docker compose restart" keeps the old .env values; "up -d" recreates the
+# container so a changed .env takes effect.
 restart:
-	docker compose restart
+	docker compose up -d

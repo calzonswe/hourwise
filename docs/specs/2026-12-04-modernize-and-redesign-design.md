@@ -1,7 +1,7 @@
 # Off-peak: modernize and redesign — design spec
 
 - **Date:** 2026-12-04
-- **Status:** Approved in brainstorming, awaiting written-spec review
+- **Status:** Approved; implemented on branch upgrade/modernize (live token check pending)
 - **Branch:** `upgrade/modernize`
 
 ## 1. Goal

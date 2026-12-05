@@ -80,3 +80,9 @@ The app has been tested against fake Tibber and eSett data only (unit tests, the
 - The real-data verdict compared with an invoice: "Total spot cost" for a real month has not been checked against the Tibber app or an invoice.
 
 Next step when a token exists: run the probe, adjust Tasks 11/13 if names differ, then do the live check (Task 24 Step 2).
+
+## 2026-12-05 — vitest 4 and the yarn resolution
+
+- The dev test tool is now vitest 4.1.12; vitest 3 pulled in packages with known advisories (`yarn audit` now reports none). It only affects tests, not the app you run.
+- Yarn 1 (our package manager) cannot install vitest 4 next to our vite 7 on its own, so `package.json` has `"resolutions": {"vitest/vite": "^7"}`, which makes vitest use the same vite as the app. Remove it once the project moves to a newer package manager or vite 8.
+- Rejected: jumping to vite 8 and a new React plugin just to satisfy the installer (a bigger change than a test-tool bump).
