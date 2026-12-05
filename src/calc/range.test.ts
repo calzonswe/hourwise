@@ -78,7 +78,10 @@ test('a month without a contract price yet: only the other month’s days count'
   const r = summarizeRange([nov, dec], from, to, LATER)
   expect(r.verdict.kind).toBe('cost-more')
   expect(r.verdict.difference).toBeCloseTo(24 - 28.8, 9)
-  expect(r.verdict.consumption).toBeCloseTo(168, 9) // all days still count as used
+  expect(r.verdict.consumption).toBeCloseTo(24, 9) // priced days only
+  expect(r.verdict.totalCost).toBeCloseTo(28.8, 9)
+  expect(r.verdict.potentialCost).toBeCloseTo(24, 9)
+  expect(r.verdict.areaAvgPrice).toBeCloseTo(1, 9)
   expect(r.contractMonths).toEqual(['2026-11'])
   expect(r.daysCovered).toBe(1)
 })

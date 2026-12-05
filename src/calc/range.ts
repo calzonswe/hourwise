@@ -56,6 +56,8 @@ const comparable = (v: Verdict) => (v.kind === 'saved' || v.kind === 'cost-more'
  * for every kWh of the month (the month's profile-weighted average over the
  * whole month), so each complete day is priced with its own month's price.
  * The days of a month therefore add up exactly to the month verdict.
+ * Every verdict field covers the priced days only (daysCovered of them), so
+ * the card is consistent: used kWh × contract price = contract cost.
  */
 export function summarizeRange(months: ApiPeriod[], from: Date, to: Date, now: Date): RangeSummary {
   const data = slicePeriod(months, from, to, now)
@@ -91,16 +93,14 @@ export function summarizeRange(months: ApiPeriod[], from: Date, to: Date, now: D
     return { ...base, verdict, contractMonths: [], data }
   }
 
-  const consumption = base.aggregation.days.reduce((s, d) => s + d.consumption, 0)
-  const totalCost = base.aggregation.days.reduce((s, d) => s + d.totalCost, 0)
   const difference = potential - paid
   return {
     ...base,
     verdict: {
       kind: difference >= 0 ? 'saved' : 'cost-more',
-      consumption,
-      totalCost,
-      avgPrice: consumption > 0 ? totalCost / consumption : null,
+      consumption: kwh,
+      totalCost: paid,
+      avgPrice: paid / kwh,
       potentialCost: potential,
       difference,
       percent: (difference / potential) * 100,
