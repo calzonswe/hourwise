@@ -92,7 +92,9 @@ test('token rejected stops and is flagged', async () => {
   const { result } = renderHook(() => useYearData('h1', '2026', dec, fetcher))
   await act(async () => call('2026-01').reject(new ApiError('token_rejected')))
   expect(result.current.tokenRejected).toBe(true)
+  await act(async () => call('2026-02').resolve(octoberApiPeriod()))
   expect(calls).toHaveLength(2)
+  expect(result.current.months[2].status).toBe('not-started')
 })
 
 test('changing year aborts the old run and ignores its late result', async () => {
@@ -124,4 +126,19 @@ test('months array identity is stable between unrelated renders', () => {
   const a = result.current.months
   rerender()
   expect(result.current.months).toBe(a)
+})
+
+test('retry reloads only failed months and leaves running requests alone', async () => {
+  const { fetcher, call, calls } = controllable()
+  const { result } = renderHook(() => useYearData('h1', '2026', dec, fetcher))
+  await act(async () => call('2026-01').reject(new ApiError('tibber_unreachable')))
+  expect(calls.map((c) => c.month)).toEqual(['2026-01', '2026-02', '2026-03'])
+  act(() => result.current.retry())
+  expect(calls).toHaveLength(3)
+  expect(calls[1].signal?.aborted).toBe(false)
+  expect(calls[2].signal?.aborted).toBe(false)
+  expect(result.current.months[0].status).toBe('not-started')
+  await act(async () => call('2026-02').resolve(octoberApiPeriod()))
+  expect(calls.map((c) => c.month)).toEqual(['2026-01', '2026-02', '2026-03', '2026-01'])
+  expect(statuses(result).slice(0, 3)).toEqual(['loading', 'ready', 'loading'])
 })

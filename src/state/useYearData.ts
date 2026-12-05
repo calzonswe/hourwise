@@ -39,13 +39,13 @@ export function useYearData(
   now: () => Date,
   fetcher: typeof getPeriod = getPeriod
 ): { months: YearMonth[]; retry: () => void; rateLimited: boolean; tokenRejected: boolean } {
-  const [attempt, setAttempt] = useState(0)
+  const runRef = useRef<{ retry: () => void } | null>(null)
   const fetcherRef = useRef(fetcher)
   fetcherRef.current = fetcher
   const nowRef = useRef(now)
   nowRef.current = now
 
-  const runKey = home && year ? `${home}|${year}|${attempt}` : ''
+  const runKey = home && year ? `${home}|${year}` : ''
   const [snap, setSnap] = useState<Snapshot>({ run: '', months: [], rateLimited: false, tokenRejected: false })
 
   // Used until the effect has caught up after home/year change, so another
@@ -80,13 +80,11 @@ export function useYearData(
     }
 
     const pump = () => {
-      let changed = false
       while (!stopped && inFlight < MAX_IN_FLIGHT) {
         const i = items.findIndex((m) => m.status === 'not-started')
         if (i < 0) break
         set(i, 'loading')
         inFlight++
-        changed = true
         const month = items[i].month
         loadPeriod(home, { kind: 'month', month }, fetcherRef.current, controller.signal).then(
           (data) => {
@@ -101,7 +99,8 @@ export function useYearData(
             inFlight--
             const err = toApiError(e)
             if ((e as { name?: string } | null)?.name === 'AbortError') {
-              // A cancellation is not a failure; do not retry it in a loop either.
+              // Defensive: aborts only happen on cleanup (handled by `cancelled`).
+              // Never a failure; leave it for the user's retry rather than loop.
               console.warn(`year ${year}: request for ${month} was aborted`)
               set(i, 'not-started')
               stopped = true
@@ -124,19 +123,34 @@ export function useYearData(
           }
         )
       }
-      return changed
     }
 
+    // Try again: only failed and not-started months; running requests are left alone.
+    runRef.current = {
+      retry: () => {
+        if (cancelled) return
+        items.forEach((m, i) => {
+          if (m.status === 'failed') set(i, 'not-started')
+        })
+        flags.rateLimited = false
+        flags.tokenRejected = false
+        stopped = false
+        pump()
+        publish()
+      },
+    }
     // Always publish once so the first state reflects what was started.
     pump()
     publish()
+    const mine = runRef.current
     return () => {
+      if (runRef.current === mine) runRef.current = null
       cancelled = true
       controller.abort()
     }
-  }, [home, year, attempt, runKey])
+  }, [home, year, runKey])
 
-  const retry = useCallback(() => setAttempt((a) => a + 1), [])
+  const retry = useCallback(() => runRef.current?.retry(), [])
 
   const current = snap.run === runKey ? snap : fallback
   return { months: current.months, retry, rateLimited: current.rateLimited, tokenRejected: current.tokenRejected }
