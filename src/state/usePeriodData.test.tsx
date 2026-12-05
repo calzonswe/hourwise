@@ -81,7 +81,7 @@ test('partial periods expire after one hour, complete ones do not', async () => 
   const partialFetch = vi.fn(async () =>
     octoberApiPeriod({ period: { ...octoberApiPeriod().period, partial: true } })
   )
-  const doneFetch = vi.fn(async () => octoberApiPeriod())
+  const doneFetch = vi.fn(async () => octoberApiPeriod({ gaps: [] }))
 
   const a = renderHook(() => usePeriodData('p', sel, partialFetch))
   await waitFor(() => expect(a.result.current.status).toBe('ready'))
@@ -118,4 +118,21 @@ test('a slow response for the old period never overwrites the new one', async ()
   await act(async () => slow.resolve(octoberApiPeriod({ gaps: ['x'] })))
   if (result.current.status === 'ready') expect(result.current.data.gaps).toEqual([])
   else throw new Error('expected ready')
+})
+
+test.each([
+  ['gaps', { gaps: ['2026-10-03T00:00:00Z'] }],
+  ['no profile', { profileAvailable: false, gaps: [] }],
+])('non-partial periods with %s also expire after one hour', async (_name, override) => {
+  let now = 5_000_000
+  const spy = vi.spyOn(Date, 'now').mockImplementation(() => now)
+  const fetcher = vi.fn(async () => octoberApiPeriod(override as never))
+  const a = renderHook(() => usePeriodData(`x-${_name}`, sel, fetcher))
+  await waitFor(() => expect(a.result.current.status).toBe('ready'))
+  now += 61 * 60_000
+  const a2 = renderHook(() => usePeriodData(`x-${_name}`, sel, fetcher))
+  expect(a2.result.current.status).toBe('loading')
+  await waitFor(() => expect(a2.result.current.status).toBe('ready'))
+  expect(fetcher).toHaveBeenCalledTimes(2)
+  spy.mockRestore()
 })

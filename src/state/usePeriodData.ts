@@ -10,7 +10,8 @@ export type PeriodState =
   | { status: 'error'; error: ApiError }
 
 // Periods already loaded this session, so stepping back and forth is instant.
-// Periods that are still changing (current month, last32) expire after an hour.
+// Periods that may still change (partial, with gaps or without a profile)
+// expire after an hour, matching the server's cache.
 const LIVE_TTL_MS = 60 * 60 * 1000
 const memory = new Map<string, { data: ApiPeriod; fetchedAt: number }>()
 export const clearPeriodMemory = () => memory.clear()
@@ -18,7 +19,9 @@ export const clearPeriodMemory = () => memory.clear()
 function recall(key: string): ApiPeriod | undefined {
   const e = memory.get(key)
   if (!e) return undefined
-  if (e.data.period.partial && Date.now() - e.fetchedAt > LIVE_TTL_MS) {
+  const d = e.data
+  const maybeChanging = d.period.partial || d.gaps.length > 0 || !d.profileAvailable
+  if (maybeChanging && Date.now() - e.fetchedAt > LIVE_TTL_MS) {
     memory.delete(key)
     return undefined
   }
