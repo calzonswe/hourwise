@@ -307,3 +307,22 @@ func TestCachedResponseNeverOverwritesExistingFile(t *testing.T) {
 		t.Fatalf("file rewritten from cache: %s -> %s", m.FetchedAt, got.FetchedAt)
 	}
 }
+
+// eSett failing (not "nothing published") must never make a month final:
+// the next pass retries it and saves the profile.
+func TestEsettOutageDoesNotMakeOldMonthFinal(t *testing.T) {
+	s, _, _ := collectorSetupE(t, errors.New("esett returned HTTP 503"))
+	s.h.collectPass(context.Background())
+	oct, ok := s.h.d.Store.ReadMonth("h1", "2026-10")
+	if !ok || oct.Settled {
+		t.Fatalf("oct ok=%v settled=%v", ok, oct.Settled)
+	}
+	fe := s.h.d.Esett.(*fakeEsett)
+	fe.err = nil
+	s.h.d.Cache = newEmptyCache(s.h.d.Now)
+	s.h.collectPass(context.Background())
+	oct, _ = s.h.d.Store.ReadMonth("h1", "2026-10")
+	if !oct.Settled || !savedHasProfile(oct) {
+		t.Fatalf("oct settled=%v profile=%v", oct.Settled, savedHasProfile(oct))
+	}
+}

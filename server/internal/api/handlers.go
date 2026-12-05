@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/calzonswe/off-peak/server/internal/esett"
 	"github.com/calzonswe/off-peak/server/internal/period"
 	"github.com/calzonswe/off-peak/server/internal/series"
 	"github.com/calzonswe/off-peak/server/internal/storage"
@@ -162,10 +163,22 @@ const settleWindow = 72 * time.Hour
 const finalAfter = 30 * 24 * time.Hour
 
 // settledOnDisk decides the Settled flag of a month file: complete (periodTTL
-// 0) or old enough to be final.
-func (h *handlers) settledOnDisk(p period.Period, ttl time.Duration) bool {
-	return ttl == 0 || !h.d.Now().Before(p.To.Add(finalAfter))
+// 0) or old enough to be final. A month whose profile is missing because
+// eSett failed (outage, error, bad answer) is never final, so the next pass
+// retries it; only "eSett has nothing for this month" may become final.
+func (h *handlers) settledOnDisk(p period.Period, ttl time.Duration, es esettResult) bool {
+	return ttl == 0 || (es != esettFailed && !h.d.Now().Before(p.To.Add(finalAfter)))
 }
+
+// esettResult says how the eSett profile request went.
+type esettResult int
+
+const (
+	esettOK       esettResult = iota // profile received
+	esettNotAsked                    // no complete day to ask about
+	esettNoData                      // eSett answered: nothing published (or area not covered)
+	esettFailed                      // outage, error or unusable answer: try again later
+)
 
 // periodTTL decides how long a built period may be cached. 0 means "until
 // restart", which is only safe for a settled, complete month.
@@ -190,29 +203,29 @@ func stepOf(resolution string) time.Duration {
 	return time.Hour
 }
 
-// buildPeriod fetches and assembles a period live. The bool is true when eSett
-// returned an error (as opposed to there being nothing to ask).
-func (h *handlers) buildPeriod(ctx context.Context, home tibber.Home, p period.Period) (periodResponse, bool, error) {
+// buildPeriod fetches and assembles a period live and says how the eSett
+// request went.
+func (h *handlers) buildPeriod(ctx context.Context, home tibber.Home, p period.Period) (periodResponse, esettResult, error) {
 	res := h.d.Resolution
 	count := p.Hours() * int(time.Hour/res.Step())
 
 	consumption, err := h.d.Tibber.Consumption(ctx, home.ID, p.From, count, res)
 	if err != nil {
-		return periodResponse{}, false, upstreamError{err}
+		return periodResponse{}, esettNotAsked, upstreamError{err}
 	}
 	prices, err := h.d.Tibber.Prices(ctx, home.ID, p.From, count, res)
 	if err != nil {
-		return periodResponse{}, false, upstreamError{err}
+		return periodResponse{}, esettNotAsked, upstreamError{err}
 	}
 	if err := ctx.Err(); err != nil {
-		return periodResponse{}, false, err
+		return periodResponse{}, esettNotAsked, err
 	}
 	consumption = series.Within(consumption, func(x series.Consumption) time.Time { return x.Start }, p.From, p.To)
 	prices = series.Within(prices, func(x series.Price) time.Time { return x.Start }, p.From, p.To)
 
-	profile, profileStep, profileAvailable, esettFailed := h.loadProfile(ctx, home, p)
+	profile, profileStep, profileAvailable, es := h.loadProfile(ctx, home, p)
 	if err := ctx.Err(); err != nil {
-		return periodResponse{}, false, err
+		return periodResponse{}, esettNotAsked, err
 	}
 	// Obvious publishing errors in the eSett profile are smoothed and every
 	// change is reported, so the UI can say so (transparency).
@@ -223,7 +236,7 @@ func (h *handlers) buildPeriod(ctx context.Context, home tibber.Home, p period.P
 
 	aligned, err := series.Align(consumption, res.Step(), prices, res.Step(), profile, profileStep)
 	if err != nil {
-		return periodResponse{}, false, err
+		return periodResponse{}, esettNotAsked, err
 	}
 
 	days := p.CompleteDays(h.d.Now())
@@ -242,14 +255,14 @@ func (h *handlers) buildPeriod(ctx context.Context, home tibber.Home, p period.P
 		ProfileCorrections: corrections,
 		Gaps:               nonNil(gaps),
 		Source:             source{Kind: "live"},
-	}, esettFailed, nil
+	}, es, nil
 }
 
 // loadProfile asks eSett for the load profile. Any problem there means "profile
 // unavailable": the user still gets their own data. A cancelled request is
-// caught by the caller (ctx.Err) before anything is cached. The last result is
-// true only when eSett itself failed (not when there was nothing to ask).
-func (h *handlers) loadProfile(ctx context.Context, home tibber.Home, p period.Period) ([]series.Profile, time.Duration, bool, bool) {
+// caught by the caller (ctx.Err) before anything is cached. The last result
+// tells a real "nothing published" apart from a failed request.
+func (h *handlers) loadProfile(ctx context.Context, home tibber.Home, p period.Period) ([]series.Profile, time.Duration, bool, esettResult) {
 	// Never ask for the future: stop at the start of today (Stockholm).
 	n := h.d.Now().In(period.Stockholm)
 	today := time.Date(n.Year(), n.Month(), n.Day(), 0, 0, 0, 0, period.Stockholm)
@@ -259,18 +272,23 @@ func (h *handlers) loadProfile(ctx context.Context, home tibber.Home, p period.P
 	}
 	if !p.From.Before(end) {
 		h.d.Log.Infof("no complete day to ask eSett about for %s", p.Label)
-		return nil, 0, false, false
+		return nil, 0, false, esettNotAsked
 	}
 	profile, step, err := h.d.Esett.Profile(ctx, home.PriceArea, home.GridArea, p.From, end)
 	if err != nil {
 		h.d.Log.Warnf("esett profile missing for %s %s: %v", home.GridArea, p.Label, err)
-		return nil, 0, false, true
+		// An unknown area is a real answer only for an area Tibber gave us;
+		// a home from the saved folders (outage fallback) has none.
+		if errors.Is(err, esett.ErrNotPublished) || (errors.Is(err, esett.ErrUnknownArea) && home.PriceArea != "") {
+			return nil, 0, false, esettNoData
+		}
+		return nil, 0, false, esettFailed
 	}
 	if len(profile) > 0 && step != 15*time.Minute && step != 30*time.Minute && step != time.Hour {
 		h.d.Log.Warnf("esett profile has unsupported step %s", step)
-		return nil, 0, false, true
+		return nil, 0, false, esettFailed
 	}
-	return profile, step, true, false
+	return profile, step, true, esettOK
 }
 
 // upstreamError marks an error from a Tibber call, so fail() can tell an
@@ -459,11 +477,11 @@ func (h *handlers) monthResponse(ctx context.Context, home tibber.Home, p period
 				return b, 0, err
 			}
 		}
-		resp, esettFailed, err := h.buildPeriod(ctx, home, p)
+		resp, es, err := h.buildPeriod(ctx, home, p)
 		if err != nil {
 			return nil, 0, err
 		}
-		if on && esettFailed && haveSaved && savedHasProfile(saved) {
+		if on && (es == esettNoData || es == esettFailed) && haveSaved && savedHasProfile(saved) {
 			at := saved.FetchedAt
 			b, err := withSource(saved.Response, source{Kind: "saved", SavedAt: &at, Reason: "esett_unreachable"})
 			return b, noCache, err
@@ -474,7 +492,7 @@ func (h *handlers) monthResponse(ctx context.Context, home tibber.Home, p period
 		}
 		ttl := h.periodTTL(p, resp)
 		if on && hasConsumption(resp) {
-			if err := h.d.Store.WriteMonth(storage.Month{Home: home.ID, Month: p.Label, FetchedAt: h.d.Now().UTC(), Settled: h.settledOnDisk(p, ttl), Response: b}); err != nil {
+			if err := h.d.Store.WriteMonth(storage.Month{Home: home.ID, Month: p.Label, FetchedAt: h.d.Now().UTC(), Settled: h.settledOnDisk(p, ttl, es), Response: b}); err != nil {
 				h.d.Log.Errorf("could not save %s %s: %v", home.ID, p.Label, err)
 				h.recordWriteError(err)
 			} else {
@@ -501,7 +519,13 @@ func (h *handlers) ensureSaved(home tibber.Home, p period.Period, b []byte) {
 	if _, ok := h.d.Store.ReadMonth(home.ID, p.Label); ok {
 		return
 	}
-	m := storage.Month{Home: home.ID, Month: p.Label, FetchedAt: h.d.Now().UTC(), Settled: h.settledOnDisk(p, h.periodTTL(p, resp)), Response: b}
+	// How eSett answered is not known for a cached response: without a
+	// profile it is saved unsettled, so the next pass decides properly.
+	es := esettOK
+	if !resp.ProfileAvailable {
+		es = esettFailed
+	}
+	m := storage.Month{Home: home.ID, Month: p.Label, FetchedAt: h.d.Now().UTC(), Settled: h.settledOnDisk(p, h.periodTTL(p, resp), es), Response: b}
 	if err := h.d.Store.WriteMonth(m); err != nil {
 		h.d.Log.Errorf("could not save %s %s: %v", home.ID, p.Label, err)
 		h.recordWriteError(err)
